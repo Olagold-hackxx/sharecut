@@ -1,3 +1,5 @@
+import { said, t, zh } from "./lang";
+
 export interface Receipt {
   sale_hash: string;
   shop: string;
@@ -55,10 +57,10 @@ export async function api<T>(path: string, body?: unknown, headers: Record<strin
       signal: AbortSignal.timeout(30_000),
     });
   } catch {
-    throw new ApiError("No connection. Check your network and try again.", 0);
+    throw new ApiError(t("No connection. Check your network and try again."), 0);
   }
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new ApiError(data.error ?? "Something went wrong. Please try again.", res.status);
+  if (!res.ok) throw new ApiError(said(data.error ?? "Something went wrong. Please try again."), res.status);
   return data as T;
 }
 
@@ -67,9 +69,9 @@ export const config = () => (cfg ??= api<Config>("/api/config"));
 
 export const naira = (n: number) => "₦" + n.toLocaleString("en-NG", { maximumFractionDigits: 2 });
 export const cut = (n: number) => (n * 5) / 100;
-export const ckb = (shannons: string | bigint) => (Number(shannons) / 1e8).toLocaleString("en-NG", { maximumFractionDigits: 4 }) + " test CKB";
+export const ckb = (shannons: string | bigint) => t("{amount} test CKB", { amount: (Number(shannons) / 1e8).toLocaleString("en-NG", { maximumFractionDigits: 4 }) });
 
-export const CHANNELS: Record<Channel, string> = { in_person: "In person", whatsapp_status: "WhatsApp status", group_chat: "Group chat", other: "Other" };
+export const CHANNELS: Record<Channel, string> = { in_person: t("In person"), whatsapp_status: t("WhatsApp status"), group_chat: t("Group chat"), other: t("Other") };
 export function asChannel(c: string | null): Channel {
   return c && c in CHANNELS ? (c as Channel) : "in_person";
 }
@@ -81,14 +83,17 @@ export function parseCode(text: string): { id: string; channel: Channel } | null
   return m ? { id: m[1], channel: asChannel(new URLSearchParams(m[2] ?? "").get("c")) } : null;
 }
 
-export const linkFor = (id: string, channel: Channel) =>
-  `${location.origin}/r/${id}${channel === "in_person" ? "" : `?c=${channel}`}`;
+/** The link carries its language when it isn't the default, so the customer reads what the promoter reads. */
+export const linkFor = (id: string, channel: Channel) => {
+  const extra = [channel === "in_person" ? "" : `c=${channel}`, zh ? "" : "lang=en"].filter(Boolean).join("&");
+  return `${location.origin}/r/${id}${extra && `?${extra}`}`;
+};
 
 export function duration(ms: number): string {
-  if (ms < 1000) return "<1 sec";
-  if (ms < 60_000) return `${Math.round(ms / 1000)} sec`;
-  if (ms < 3_600_000) return `${Math.round(ms / 60_000)} min`;
-  return `${(ms / 3_600_000).toFixed(1)} hr`;
+  if (ms < 1000) return t("{n} sec", { n: "<1" });
+  if (ms < 60_000) return t("{n} sec", { n: Math.round(ms / 1000) });
+  if (ms < 3_600_000) return t("{n} min", { n: Math.round(ms / 60_000) });
+  return t("{n} hr", { n: (ms / 3_600_000).toFixed(1) });
 }
 export const when = (ms: number) =>
-  new Date(ms).toLocaleString("en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
+  new Date(ms).toLocaleString(zh ? "zh-CN" : "en-NG", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });

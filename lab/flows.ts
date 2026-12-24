@@ -15,7 +15,7 @@ const sent = async (sale: string) => (await s.api(`/api/sales/${sale}`)).receipt
 
 async function ownWallet(tab: PromoterTab): Promise<void> {
   const page = await (await browser.newContext(phone)).newPage();
-  await page.goto(`${s.origin}/r/${tab.id}`);
+  await page.goto(`${s.origin}/r/${tab.id}?lang=en`); // what an English QR holds
   await page.getByRole("button", { name: /Ankara/ }).click();
   await page.getByRole("button", { name: "Pay from my own test wallet" }).click();
   const box = page.locator(".faucet");
@@ -41,14 +41,14 @@ async function counterByCamera(tab: PromoterTab): Promise<void> {
     };
   }, picture);
   await page.goto(`${s.origin}/counter#${s.shopKey}`);
-  await page.getByRole("button", { name: "New referred sale" }).click();
-  await page.getByLabel("Sale amount in naira").fill("3500", { timeout: 15_000 });
-  check(await page.getByRole("radio", { name: "WhatsApp status" }).isChecked(), "the counter should know the code came from WhatsApp");
-  await page.getByText("Group chat", { exact: true }).click(); // the owner corrects it
+  await page.getByRole("button", { name: "登记推荐销售" }).click();
+  await page.getByLabel("销售金额（奈拉）").fill("3500", { timeout: 15_000 });
+  check(await page.getByRole("radio", { name: "WhatsApp 动态" }).isChecked(), "the counter should know the code came from WhatsApp");
+  await page.getByText("群聊", { exact: true }).click(); // the owner corrects it
   await page.screenshot({ path: join(s.opts.dir, "counter.png") });
-  await page.getByRole("button", { name: "Log sale" }).click();
-  await page.getByText(`${tab.name} was paid ₦175`).waitFor({ timeout: 30_000 });
-  ok("the counter camera read the WhatsApp picture, and the shop logged a sale");
+  await page.getByRole("button", { name: "登记销售" }).click();
+  await page.getByText(`${tab.name} 已收到 ₦175`).waitFor({ timeout: 30_000 });
+  ok("the counter, in Chinese: the camera read the WhatsApp picture, and the shop logged a sale");
 }
 
 async function hosted(tab: PromoterTab): Promise<void> {

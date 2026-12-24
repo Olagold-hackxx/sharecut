@@ -1,3 +1,5 @@
+import { t } from "./lang";
+
 type Child = Node | string | number | null | undefined | false;
 type Props = Record<string, unknown>;
 
@@ -20,9 +22,9 @@ export const show = (...nodes: Child[]) => app.replaceChildren(...nodes.filter((
 
 export function toast(message: string): void {
   document.querySelector(".toast")?.remove();
-  const t = h("div", { class: "toast", role: "status" }, message);
-  document.body.append(t);
-  setTimeout(() => t.remove(), 3500);
+  const box = h("div", { class: "toast", role: "status" }, message);
+  document.body.append(box);
+  setTimeout(() => box.remove(), 3500);
 }
 
 /** Runs an action with the button disabled, and shows any error as a toast. */
@@ -48,15 +50,15 @@ export function busy(fn: () => Promise<unknown>) {
 export async function copy(text: string, what: string): Promise<void> {
   try {
     await navigator.clipboard.writeText(text);
-    toast(`${what} copied`);
+    toast(t("{what} copied", { what }));
   } catch {
-    toast("Could not copy. Press and hold the text instead.");
+    toast(t("Could not copy. Press and hold the text instead."));
   }
 }
 
 /** A shortened payment hash that copies in full when tapped. */
 export function hash(value: string, label: string): HTMLElement {
-  return h("button", { type: "button", class: "hash", title: value, "aria-label": `Copy ${label} ${value}`, onclick: () => copy(value, label) },
+  return h("button", { type: "button", class: "hash", title: value, "aria-label": t("Copy {what} {value}", { what: label, value }), onclick: () => copy(value, label) },
     `${value.slice(0, 8)}…${value.slice(-6)}`);
 }
 
@@ -73,6 +75,6 @@ export function every(ms: number, fn: () => Promise<unknown>, always = false): (
 }
 
 export function lostPage(message: string): void {
-  show(h("section", { class: "card center" }, h("h1", {}, "That didn't load"), h("p", {}, message),
-    h("button", { class: "cta", onclick: () => location.reload() }, "Try again")));
+  show(h("section", { class: "card center" }, h("h1", {}, t("That didn't load")), h("p", {}, message),
+    h("button", { class: "cta", onclick: () => location.reload() }, t("Try again"))));
 }

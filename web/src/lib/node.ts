@@ -1,6 +1,7 @@
 // Runs the official, unmodified browser Fiber node (@nervosnetwork/fiber-js).
 import type { Fiber } from "@nervosnetwork/fiber-js";
 import { config } from "./api";
+import { t } from "./lang";
 
 export interface Wallet {
   fiber: Fiber;
@@ -28,7 +29,7 @@ function keys(name: string): { fiber: Uint8Array; ckb: Uint8Array } {
 function onlyTab(name: string): Promise<void> {
   return new Promise((ok, no) => {
     void navigator.locks.request(`sharecut-node-${name}`, { ifAvailable: true }, (lock) => {
-      if (!lock) return no(new Error("Your wallet is already open in another tab. Use that tab, or close it and reload."));
+      if (!lock) return no(new Error(t("Your wallet is already open in another tab. Use that tab, or close it and reload.")));
       ok();
       return new Promise(() => {}); // held until the tab goes away
     });
@@ -37,7 +38,7 @@ function onlyTab(name: string): Promise<void> {
 
 export async function startWallet(name: "promoter" | "customer"): Promise<Wallet> {
   if (!globalThis.crossOriginIsolated || typeof SharedArrayBuffer === "undefined") {
-    throw new Error("This browser can't run the payment wallet. Try a recent Chrome.");
+    throw new Error(t("This browser can't run the payment wallet. Try a recent Chrome."));
   }
   await onlyTab(name);
   const [{ Fiber }, { parseDocument }, cfg] = await Promise.all([import("@nervosnetwork/fiber-js"), import("yaml"), config()]);

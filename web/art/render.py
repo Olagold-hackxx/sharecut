@@ -1,13 +1,15 @@
 """Models and renders ShareCut's own pictures with Blender (pip install bpy==5.3.1, Python 3.13).
 
-    python web/art/render.py OUT_DIR [scale] [name ...]     names: stall zobo jollof charger tote coin wallet stand ribbon
+    python web/art/render.py OUT_DIR [name ...]     names: market, or any of ICONS below
+
+Then web/art/pack.py turns the renders into the pictures the pages use.
 """
 import math, os, random, sys
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
-OUT, SCALE = sys.argv[1], float(sys.argv[2]) if len(sys.argv) > 2 else 1
-WANT = sys.argv[3:] or ["stall", "zobo", "jollof", "charger", "tote", "coin", "wallet", "stand", "ribbon"]
+OUT, WANT = os.path.abspath(sys.argv[1]), sys.argv[2:]
+FRAMES = 14
 R = random.Random(7)
 os.makedirs(OUT, exist_ok=True)
 
@@ -17,7 +19,7 @@ def lin(h):
     return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055) ** 2.4 for x in c) + (1,)
 
 
-def mat(col, rough=.55, metal=0, emit=0, glass=0, bump=0, img=None, coat=0):
+def raw_mat(col, rough=.55, metal=0, emit=0, glass=0, bump=0, img=None, coat=0):
     m = bpy.data.materials.new("m")
     m.use_nodes = True
     t = m.node_tree
@@ -165,6 +167,16 @@ def group(fn, loc=(0, 0, 0), scale=1, rot=(0, 0, 0)):
     return e
 
 
+# ---- one warm palette: everything is matt clay -----------------------------
+
+RED, CREAM, CLAY, HONEY, PEACH, OLIVE, COCOA, TILE = "#d8432e", "#fff3e4", "#d98a63", "#f0ab45", "#f3bd9c", "#9a9a58", "#4a261a", "#7a3a26"
+up = (math.pi / 2, 0, 0)
+
+
+def mat(col, rough=.5, *_, img=None, **__):
+    return raw_mat(col, .75, img=img) if img is not None else raw_mat(col, max(.5, rough))
+
+
 # ---- things for sale -------------------------------------------------------
 
 def zobo(col="#8f0f2e", cap="#f6a81c", label=True):
@@ -227,57 +239,118 @@ def tote():
         tube(s, [(-.26, y * 1.5, .82), (-.27, y, 1.1), (-.2, y, 1.5), (0, y, 1.62), (.2, y, 1.5), (.27, y, 1.1), (.26, y * 1.5, .82)], .03)
 
 
-def coin():
-    g = mat("#ffb81f", .22, .55, coat=.6)
-    up = (math.pi / 2, 0, 0)
-    cyl(g, (0, 0, 0), .8, .17, .05, up, 96)
-    bpy.ops.mesh.primitive_torus_add(major_radius=.67, minor_radius=.045, location=(0, -.085, 0), rotation=up, major_segments=96)
-    put(bpy.context.object, g)
-    a = [math.radians(90 - i * 72 / 14) for i in range(15)]
-    v = [(.04, -.10, .06)] + [(.04 + .56 * math.cos(x), -.10, .06 + .56 * math.sin(x)) for x in a]
-    mod_bevel(mesh(mat("#d63c1e", .3, coat=.6), v, [tuple(range(16))], solid=.10, smooth=False), .02)
+# ---- icons -----------------------------------------------------------------
+
+def slab(m, pts, th, y=0, bevel=.03):
+    """A flat outline (x, z) given thickness along y."""
+    n = len(pts)
+    v = [(x, y - th / 2, z) for x, z in pts] + [(x, y + th / 2, z) for x, z in pts]
+    f = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))] + [(i, i + n, (i + 1) % n + n, (i + 1) % n) for i in range(n)]
+    return mod_bevel(mesh(m, v, f, smooth=False), bevel, 3)
 
 
-def wallet():
-    leather = mat("#1f4a3d", .42, bump=40, coat=.25)
-    for i, c in enumerate(("#d63c1e", "#ffb81f", "#fff3e2")):
-        box(mat(c, .4), (-.06 + i * .05, .10 - i * .07, .60 + (2 - i) * .10), (1.02, .02, .7), .008, (0, .05 - i * .03, 0))
-    box(leather, (0, .16, .46), (1.34, .10, .92), .05)
-    box(leather, (0, -.14, .42), (1.34, .16, .84), .07)
-    box(leather, (0, .02, .06), (1.34, .34, .12), .05)
-    box(mat("#2b6352", .4, coat=.3), (.52, -.23, .44), (.42, .08, .26), .04)
-    cyl(mat("#ffb81f", .2, .8), (.44, -.28, .44), .06, .05, .015, (math.pi / 2, 0, 0))
+def sector(m, a0, a1, r0, r1, th, y=0, bevel=.025, n=60):
+    a = [a0 + (a1 - a0) * i / n for i in range(n + 1)]
+    pts = [(r1 * math.cos(q), r1 * math.sin(q)) for q in a] + ([(r0 * math.cos(q), r0 * math.sin(q)) for q in a[::-1]] if r0 > .01 else [(0, 0)])
+    return slab(m, pts, th, y, bevel)
+
+
+def naira(m, s, x, z, y):
+    q = lambda pts: slab(m, [(x + a * s, z + b * s) for a, b in pts], .08, y, .012)
+    q([(-.42, -.5), (-.2, -.5), (-.2, .12), (.2, -.5), (.42, -.5), (.42, .5), (.2, .5), (.2, -.12), (-.2, .5), (-.42, .5)])
+    for b in (.12, -.12): q([(-.6, b - .055), (.6, b - .055), (.6, b + .055), (-.6, b + .055)])
+
+
+def cutcoin(pop=.34):
+    mid, w = math.radians(38), math.radians(9)          # 18 of 360 degrees: exactly 5%
+    a0, a1 = mid + w, mid + 2 * math.pi - w
+    sector(mat(HONEY, .25), a0, a1, 0, 1, .34); sector(mat("#f0ab45", .25), a0, a1, .84, 1.0, .46)
+    naira(mat(COCOA, .4), .78, -.12, -.02, -.19)
+    def wedge():
+        sector(mat(RED, .25), mid - w, mid + w, 0, 1, .34, n=8); sector(mat("#d8432e", .25), mid - w, mid + w, .84, 1.0, .46, n=8)
+    group(wedge, (pop * math.cos(mid), -.12 * pop, pop * math.sin(mid)))
+
+
+def qr(x, z, s, y):
+    return mesh(mat(CREAM, .6, img=image(125, 125, fake_qr)), [(x - s / 2, y, z - s / 2), (x + s / 2, y, z - s / 2), (x + s / 2, y, z + s / 2), (x - s / 2, y, z + s / 2)], [(0, 1, 2, 3)], uv=[(0, 0), (1, 0), (1, 1), (0, 1)], smooth=False)
+
+
+def phone():
+    box(mat(CLAY), (0, 0, 0), (1.12, .22, 2.0), .1); box(mat(CREAM, .5), (0, -.1, .02), (.94, .06, 1.72), .05)
+    qr(0, .3, .82, -.135)
+    box(mat(RED), (0, -.15, -.45), (.76, .10, .24), .05); box(mat(COCOA, .4), (0, -.14, -.72), (.5, .02, .05), .01)
+
+
+def megaphone():
+    def f():
+        lathe(mat(RED), (0, 0, 0), [(.2, 0), (.24, .05), (.36, .55), (.78, 1.15), (.86, 1.2), (.86, 1.27), (.74, 1.27), (.66, 1.12), (.3, .7), (0, .66)])
+        cyl(mat(CREAM), (0, 0, -.17), .27, .42, .05); cyl(mat(HONEY), (0, 0, -.42), .2, .14, .04)
+        box(mat(CLAY), (0, -.0, -.2), (.2, .2, .2), .03)
+    group(f, (-.45, 0, -.1), 1, (0, math.radians(68), 0))
+    box(mat(CLAY), (-.42, 0, -.62), (.24, .22, .66), .07, (0, .25, 0))
+    for a in (-32, 0, 32):
+        q = math.radians(a + 22); box(mat(HONEY), (.38 + 1.02 * math.cos(q), -.1, .2 + 1.02 * math.sin(q)), (.34, .13, .13), .05, (0, -q, 0))
+
+
+def receipt():
+    n = 9; w = 1.2 / n; pts = [(-.6, 1.0)] + [q for i in range(n) for q in ((-.6 + i * w, -.86), (-.6 + (i + .5) * w, -1.02))] + [(.6, -.86), (.6, 1.0)]
+    slab(mat(CREAM, .6), pts, .08, bevel=.01)
+    for z, x0, x1, c in ((.74, -.42, .1, COCOA), (.5, -.42, .42, "#e6c8b0"), (.3, -.42, .28, "#e6c8b0")): box(mat(c, .6), ((x0 + x1) / 2, -.05, z), (x1 - x0, .03, .1), .01)
+    box(mat(COCOA, .6), (0, -.05, .1), (.84, .03, .035), .005); naira(mat(COCOA, .5), .42, -.22, -.24, -.06)
+    def tick():
+        cyl(mat(OLIVE), (0, 0, 0), .42, .2, .05, up); slab(mat(CREAM, .4), [(-.24, .0), (-.08, -.2), (.26, .16), (.16, .26), (-.08, .0), (-.15, .09)], .1, -.12, .01)
+    group(tick, (.55, -.12, -.52))
+
+
+def shop():
+    box(mat(CLAY), (0, .1, -.42), (1.5, .8, .95), .05); box(mat("#7a3a26", .5), (-.33, -.31, -.5), (.42, .05, .74), .02); box(mat("#ffe3b8", .1), (.32, -.31, -.33), (.58, .05, .42), .02)
+    box(mat(CREAM), (0, 0, -.93), (1.75, 1.0, .12), .04)
+    n = 5; w = 1.8 / n
+    for i in range(n):
+        x0 = -.9 + i * w; m = mat(RED if i % 2 == 0 else CREAM)
+        v = [(x0, .5, .72), (x0 + w, .5, .72), (x0 + w, -.6, .32), (x0, -.6, .32), (x0, .5, .60), (x0 + w, .5, .60), (x0 + w, -.6, .2), (x0, -.6, .2)]
+        mesh(m, v, [(0, 1, 2, 3), (7, 6, 5, 4), (0, 3, 7, 4), (1, 5, 6, 2), (0, 4, 5, 1), (3, 2, 6, 7)], smooth=False)
+        slab(m, [(x0, .32), (x0 + w, .32)] + [(x0 + w / 2 + w / 2 * math.cos(math.pi * q / 12), .12 - w / 2 * math.sin(math.pi * q / 12)) for q in range(13)], .1, -.6, .01)
+    box(mat(HONEY), (0, .1, .86), (.9, .16, .3), .05)
 
 
 def stand():
-    box(mat("#cf3a1e", .4, coat=.4), (0, 0, .55), (.86, .07, 1.1), .06, (-.14, 0, 0))
-    o = mesh(mat("#ffffff", .6, img=image(125, 125, fake_qr)), [(-.32, 0, 0), (.32, 0, 0), (.32, 0, .64), (-.32, 0, .64)], [(0, 1, 2, 3)], uv=[(0, 0), (1, 0), (1, 1), (0, 1)], smooth=False)
-    o.location, o.rotation_euler = (0, -.092, .22), (-.14, 0, 0)
-    box(mat("#fff3e2", .6), (0, .07, .98), (.50, .06, .07), .02, (-.14, 0, 0)).location = (0, -.10, .97)
-    box(mat("#8a4a24", .6), (0, .06, .04), (.92, .42, .08), .03)
+    box(mat(PEACH), (0, 0, .05), (1.3, .12, 1.6), .06, (-.1, 0, 0)); o = qr(0, 0, 1.0, 0); o.location = (0, -.09, .1); o.rotation_euler = (-.1, 0, 0)
+    box(mat(COCOA, .4), (0, -.16, .68), (.8, .04, .1), .01, (-.1, 0, 0)); box(mat(CLAY), (0, 0, -.82), (1.5, .6, .16), .05)
 
 
-def ribbon():
-    """A fat grooved tube that loops behind the printed QR card."""
-    key = [Vector(q) for q in ((-3.4, 0, 3.6), (-1.7, .1, 3.3), (.6, .2, 3.0), (2.1, .1, 2.0), (1.5, -.1, .7), (-.6, -.2, .35), (-2.0, 0, -.5), (-1.7, .2, -1.9), (.2, .3, -2.3), (1.9, .1, -2.9), (2.2, 0, -4.4))]
-    pts = []
-    for a, b, c, d in zip([key[0]] + key, key, key[1:], key[2:] + [key[-1]]):
-        for i in range(70):
-            t = i / 70
-            pts.append(.5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3))
-    n, v, f, dist = 72, [], [], 0
-    for j, q in enumerate(pts):
-        tan = (pts[min(j + 1, len(pts) - 1)] - pts[max(j - 1, 0)]).normalized()
-        side = tan.cross(Vector((0, 1, 0))).normalized(); up = side.cross(tan)
-        for i in range(n):
-            a = 6.28319 * i / n
-            rr = .56 * (1 + .035 * math.cos(24 * a))
-            v.append(q + rr * (math.cos(a) * side + math.sin(a) * up))
-        if j: f += [((j - 1) * n + i, (j - 1) * n + (i + 1) % n, j * n + (i + 1) % n, j * n + i) for i in range(n)]
-    mesh(mat("#ff5a30", .5), v, f)
+def lantern():
+    red, gold, n, seg = mat(RED), mat(HONEY), 16, 48
+    prof = [(.02, -.62)] + [(.62 * math.cos(math.pi * (i / n - .5)) ** .55 + .06, .62 * math.sin(math.pi * (i / n - .5))) for i in range(1, n)] + [(.02, .62)]
+    v = [(q * (1 + .045 * math.cos(32 * math.pi * i / seg)) * math.cos(2 * math.pi * i / seg), q * (1 + .045 * math.cos(32 * math.pi * i / seg)) * math.sin(2 * math.pi * i / seg), z) for q, z in prof for i in range(seg)]
+    mesh(red, v, [(j * seg + i, j * seg + (i + 1) % seg, (j + 1) * seg + (i + 1) % seg, (j + 1) * seg + i) for j in range(len(prof) - 1) for i in range(seg)], sub=1)
+    for z in (-.62, .62): cyl(gold, (0, 0, z), .27, .14, .03)
+    tube(gold, [(0, 0, .68), (0, 0, .98)], .025); tube(red, [(0, 0, -.68), (0, 0, -1.12)], .05); ball(gold, (0, 0, -.8), .08)
 
 
-# ---- the shop at golden hour ----------------------------------------------
+def hongbao():
+    """A red envelope with a naira seal."""
+    box(mat(RED), (0, 0, 0), (1.3, .2, 1.86), .08)
+    slab(mat("#c23626"), [(-.63, .90), (.63, .90)] + [(.63 * math.cos(math.pi * q / 24), .42 - .42 * math.sin(math.pi * q / 24)) for q in range(25)], .07, -.12, .015)
+    cyl(mat(HONEY), (0, -.19, .02), .3, .09, .025, up); naira(mat("#a3321f"), .3, 0, .02, -.215)
+
+
+def gate():
+    """A garden wall with a round moon gate and a tiled roof."""
+    r, hw, h0, h1, n, v, f = 1.2, 1.85, -2.25, 1.72, 96, [], []
+    for i in range(n):
+        c, s = math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)
+        k = min(hw / abs(c) if abs(c) > 1e-6 else 9, h1 / s if s > 1e-6 else 9, h0 / s if s < -1e-6 else 9)
+        for y in (-.2, .2): v += [(r * c, y, r * s), (k * c, y, k * s)]
+        a, b = i * 4, (i + 1) % n * 4
+        f += [(a, a + 1, b + 1, b), (a + 2, b + 2, b + 3, a + 3), (a, b, b + 2, a + 2), (a + 1, a + 3, b + 3, b + 1)]
+    mesh(mat(CREAM), v, f, smooth=False)
+    bpy.ops.mesh.primitive_torus_add(major_radius=r + .03, minor_radius=.09, location=(0, -.2, 0), rotation=up, major_segments=96); put(bpy.context.object, mat(RED))
+    box(mat(TILE), (0, 0, h1 + .1), (hw * 2 + .35, .75, .14), .04); box(mat(TILE), (0, 0, h1 + .36), (hw * 2 + .4, .16, .18), .05)
+    for i in range(14): cyl(mat("#93462d"), (-hw - .05 + i * (2 * hw + .1) / 13, 0, h1 + .2), .12, .9, .02, up)
+
+
+# ---- the market ------------------------------------------------------------
 
 def person():
     skin = mat("#5a2f1c", .45, coat=.15)
@@ -304,7 +377,7 @@ def person():
 def palm(x, y, h, lean):
     trunk = mat("#7a4a2b", .8, bump=30)
     tube(trunk, [(x, y, 0), (x + lean * .3, y, h * .5), (x + lean, y, h)], .15, .6)
-    greens = [mat(c, .55) for c in ("#2f6b3a", "#3f8144", "#5a9447")]
+    greens = [mat(c, .55) for c in ("#8b9152", "#9ba05c", "#aaab69")]
     for i in range(13):
         a = i / 13 * 6.283 + .2
         L, d = h * .42, R.uniform(.5, 1.0)
@@ -328,74 +401,57 @@ def house(x, y, w, d, h, wall, roof):
     box(mat("#5b2c16", .7), (x, y - d / 2, h * .28), (w * .15, .05, h * .55), .02)
 
 
-def stall():
-    wood, dark = mat("#a8622f", .55, bump=8), mat("#5b2c16", .6, bump=8)
-    # ground, path and far hills
-    box(mat("#e8b06c", .95, bump=3), (0, 30, -.05), (120, 90, .1), .01)
-    box(mat("#f6d3a0", .95, bump=5), (0, -3.6, .0), (5.4, 6.2, .06), .03)
-    for x, y, r, c in ((-13, 34, 9, "#8a9a5a"), (6, 40, 12, "#a3a663"), (22, 36, 9, "#7c9158")): ball(mat(c, .95), (x, y, -4), r, (1.9, 1, .75))
-    house(-5.6, 9, 4, 3, 2.7, "#f5d3a4", "#b9482a"); house(5.4, 10, 3.8, 3, 3.1, "#e9886a", "#7d3520"); house(.2, 14, 4.4, 3, 3.6, "#fbe6c6", "#c65a35")
-    palm(-3.7, 4.2, 5.1, -.5); palm(3.9, 3.6, 4.3, .55); palm(8.4, 13, 6.6, .4); palm(-9, 14, 7, -.4)
-    green = [mat(c, .7) for c in ("#3f7d40", "#5b9a48", "#2f6b3a")]
-    for x, y in ((-2.75, .9), (2.8, 1.0), (-3.4, 1.8), (3.6, 1.9)):
-        for i in range(26):
-            ball(green[i % 3], (x + R.gauss(0, .3), y + R.gauss(0, .24), .12 + abs(R.gauss(0, .3))), R.uniform(.1, .2))
-        for i in range(9): ball(mat(R.choice(["#ff7d5c", "#ffc23c", "#fff3e2"]), .6), (x + R.gauss(0, .34), y - .32, .35 + abs(R.gauss(0, .24))), .055)
-    # frame, counter, back wall
-    for x in (-1.95, 1.95):
-        for y, z in ((-.75, 3.16), (.85, 3.6)): box(wood, (x, y, z / 2), (.12, .12, z), .025)
-    for i in range(12): box(mat(R.choice(["#1f4a3d", "#235244", "#1b4337"]), .5, bump=9), (-1.82 + i * .331, -.70, .50), (.318, .08, .88), .014)
-    box(wood, (0, -.45, 1.0), (4.2, .86, .10), .03)
-    for i in range(7): box(mat(R.choice(["#c98a4e", "#c07f45", "#d2935a"]), .7, bump=7), (0, .90, .32 + i * .47), (3.8, .05, .45), .012)
-    cols = [("#8f0f2e", "#f6a81c"), ("#f08a1d", "#fff3e2"), ("#2f6b3a", "#cf3a1e"), ("#c9341a", "#ffc23c")]
-    for row, z in enumerate((1.62, 2.18)):
-        box(dark, (0, .70, z), (3.7, .36, .06), .015)
-        for i in range(12):
-            x = -1.68 + i * .305
-            c = cols[(i // 3 + row * 2) % 4]
-            if -.45 < x < .65: continue  # keeps the wall plain behind the shopkeeper's face
-            if (i // 3 + row) % 2: group(lambda c=c: zobo(*c, label=i % 3 == 1), (x, .66, z + .03), .37)
-            else:
-                cyl(mat(c[0], .35, coat=.4), (x, .66, z + .17), .115, .28, .02); cyl(mat(c[1], .6), (x, .66, z + .17), .118, .12, .004)
-    # awning: a gentle curve, striped, with scallops
-    red, cream = mat("#dd4424", .75), mat("#fff1de", .75)
-    n, w = 11, 4.7 / 11
-    for i in range(n):
-        x0, m = -2.35 + i * w, red if i % 2 == 0 else cream
-        v = []
-        for j in range(9):
-            t = j / 8
-            y, z = 1.1 - 2.55 * t, 3.75 - .52 * t - .22 * t * t + .06 * math.sin(math.pi * t)
-            v += [(x0, y, z), (x0 + w, y, z)]
-        mesh(m, v, [(2 * j, 2 * j + 1, 2 * j + 3, 2 * j + 2) for j in range(8)], solid=.05)
-        c = [(x0, -1.46, 3.02), (x0 + w, -1.46, 3.02)] + [(x0 + w / 2 + w / 2 * math.cos(math.pi * q / 14), -1.48, 2.80 - w / 2 * math.sin(math.pi * q / 14)) for q in range(15)]
-        mesh(m, c, [tuple([0, 1] + list(range(2, 17)))], solid=.05, smooth=False)
-    # string of bulbs under the awning
-    wire = [(-2.2 + 4.4 * i / 20, -1.3, 2.74 - .15 * abs(math.sin(i / 20 * math.pi * 3))) for i in range(21)]
-    tube(dark, wire, .010)
-    bulb = mat("#ffcf73", .3, emit=9)
-    for i in range(1, 20, 2): ball(bulb, (wire[i][0], -1.3, wire[i][2] - .06), .048, (1, 1, 1.2))
-    # on the counter
-    group(person, (.10, .10, .66), 1.08)
-    top = 1.05
-    group(stand, (-1.02, -.60, top), .78, (0, 0, .16))
-    group(jollof, (1.12, -.58, top), .50)
-    for i, c in enumerate(cols[:3]): group(lambda c=c: zobo(*c), (1.60 + (i % 2) * .17 - .05, -.62 + i * .19, top), .47)
-    fruit = [mat(c, .4, coat=.3, bump=50) for c in ("#f58a1b", "#ff9d2e", "#ef7a12")]
-    def crate(x, y, z, rot, colr, r):
-        def f():
-            for s in (-1, 1):
-                for k in (0, 1):
-                    box(wood, (0, s * .27, .09 + k * .17), (.92, .035, .14), .01); box(wood, (s * .45, 0, .09 + k * .17), (.035, .55, .14), .01)
-            box(dark, (0, 0, .03), (.9, .54, .03), .005)
-            for l in range(3):
-                for a in range(5 - l):
-                    for b in range(3 - (l > 1)):
-                        ball(R.choice(colr), ((a - (4 - l) / 2) * .172 + R.uniform(-.01, .01), (b - (2 - (l > 1)) / 2) * .17, .20 + l * .115), r, (1, 1, .94))
-        group(f, (x, y, z), 1, (0, 0, rot))
-    crate(-.28, -1.30, 0, .06, fruit, .092)
-    crate(.98, -1.30, 0, -.06, [mat(c, .25, coat=.6) for c in ("#d8231c", "#e2381f", "#c41c18")], .09)
-    group(tote, (-1.40, -1.32, .03), .76, (0, 0, .2))
+def lit_shop():
+    shop()
+    for x in (-.78, 0, .78): group(lantern, (x, -.72, -.26), .17)
+
+
+def path(keys, step=40):
+    """A smooth line through the points."""
+    out = []
+    for a, b, c, d in zip([keys[0]] + keys, keys, keys[1:], keys[2:] + [keys[-1]]):
+        for i in range(step):
+            u = i / step
+            out.append(.5 * (2 * b + (c - a) * u + (2 * a - 5 * b + 4 * c - d) * u * u + (3 * b - a - 3 * c + d) * u ** 3))
+    return out
+
+
+def market(t):
+    """Coins roll from a Lagos shop, through a moon gate, into a red envelope. t runs 0 to 1 and loops."""
+    base, wood, rail = mat("#f9dcc2"), mat(TILE), mat(RED)
+    box(base, (0, 0, -.35), (13, 9, .7), .18)
+    group(lit_shop, (-4.0, 1.5, 1.98), 2.0, (0, 0, .25))
+    for x, y in ((-.95, 0), (3.95, .55)):
+        group(lantern, (x, y - .35, 2.75), .36); tube(wood, [(x, y, 0), (x, y, 3.2), (x, y - .1, 3.35), (x, y - .35, 3.35), (x, y - .35, 3.1)], .05)
+    group(gate, (1.62, .25, 2.2), 1, (0, 0, -.1)); house(4.4, 3.0, 2.4, 1.6, 1.4, "#eeb08a", "#a9502f")
+    palm(-1.2, 3.2, 3.6, .3); palm(5.9, 1.2, 3.0, -.25); palm(-6.0, -1.9, 2.4, .2)
+    group(tote, (-5.0, -2.9, .04), .896, (0, 0, .3)); group(zobo, (-3.9, -3.4, .05), 1.085); group(jollof, (-2.5, -3.5, -.026), .972)
+    group(person, (-2.2, -.7, 0), .95, (0, 0, .5)); group(person, (5.1, -3.0, 0), 1.05, (0, 0, -.5))
+    group(hongbao, (3.35, -3.1, .93), 1.0, (-.12, 0, .12))
+
+    line = path([Vector(p) for p in ((-4.4, .6, 2.5), (-3.0, -.4, 2.45), (-1.0, -1.9, 2.2), (1.0, -1.4, 2.1), (1.6, .3, 1.9), (3.2, 1.0, 1.75), (4.5, -.1, 1.7), (3.9, -1.7, 1.75), (3.35, -3.0, 1.75))])
+    last, dist = len(line) - 1, [0]
+    for a, b in zip(line, line[1:]): dist.append(dist[-1] + (b - a).length)
+    along = lambda i, by: (line[min(i + by, last)] - line[max(i - by, 0)]).normalized()
+    for side in (-.17, .17): tube(rail, [line[i] + Vector((-along(i, 1).y, along(i, 1).x, 0)) * side for i in range(0, len(line), 4)], .05)
+    for i in range(20, len(line) - 30, 42):
+        p = line[i]; cyl(rail, (p.x, p.y, p.z / 2 - .03), .07, p.z, .01); box(rail, (p.x, p.y, p.z - .04), (.42, .42, .06), .01)
+
+    coins, r = 5, .54
+    gold, dark = raw_mat("#ffc400", .2, .35, coat=1), raw_mat("#7a3d00", .4)
+    def coin():
+        cyl(gold, (0, 0, 0), r, .2, .03, up, 64)
+        bpy.ops.mesh.primitive_torus_add(major_radius=r * .82, minor_radius=.035, location=(0, -.1, 0), rotation=up, major_segments=64); put(bpy.context.object, gold)
+        naira(dark, .5, 0, 0, -.10); naira(dark, .5, 0, 0, .10)
+    gap = dist[-1] / coins
+    turns = max(1, round(gap / (2 * math.pi * r)))
+    for k in range(coins):
+        s = (k + t) * gap
+        i = min(max(min(range(len(dist)), key=lambda j: abs(dist[j] - s)), 1), last - 1)
+        p = line[i] + (line[i + 1] - line[i]) * max(-1, min(1, (s - dist[i]) / max(1e-6, dist[i + 1] - dist[i])))
+        e = group(coin, p + Vector((0, 0, r + .02))); d = along(i, 1)
+        e.rotation_mode = "QUATERNION"
+        e.rotation_quaternion = (Matrix.Rotation(math.atan2(d.y, d.x), 3, "Z") @ Matrix.Rotation(t * 2 * math.pi * turns, 3, "Y")).to_quaternion()
 
 
 # ---- cameras and light -----------------------------------------------------
@@ -423,55 +479,35 @@ def light(kind, loc, at, power, col, size):
     else: l.size = size
 
 
-def world(sky):
+def world(col, strength):
     w = bpy.data.worlds.new("w"); bpy.context.scene.world = w; w.use_nodes = True
-    t = w.node_tree; bg = t.nodes["Background"]
-    if not sky:
-        bg.inputs[0].default_value = lin("#fff2e2"); bg.inputs[1].default_value = .75
-        return
-    co, sep, ramp = t.nodes.new("ShaderNodeTexCoord"), t.nodes.new("ShaderNodeSeparateXYZ"), t.nodes.new("ShaderNodeValToRGB")
-    t.links.new(co.outputs["Generated"], sep.inputs[0]); t.links.new(sep.outputs[2], ramp.inputs[0]); t.links.new(ramp.outputs[0], bg.inputs[0])
-    e = ramp.color_ramp.elements
-    e[0].position, e[0].color = .0, lin("#ffd98c"); e[1].position, e[1].color = .60, lin("#5ea9cc")
-    for p, c in ((.07, "#ffc58e"), (.17, "#fbd0b4"), (.30, "#a8d0dc")): e.new(p).color = lin(c)
-    bg.inputs[1].default_value = 1.15
+    bg = w.node_tree.nodes["Background"]; bg.inputs[0].default_value, bg.inputs[1].default_value = lin(col), strength
 
 
-def shoot(name, w, h, samples, alpha):
+def shoot(name, w, h, samples, bounces=5):
     s = bpy.context.scene
-    s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = 6
-    s.cycles.use_adaptive_sampling = True; s.cycles.adaptive_threshold = .03
-    s.render.film_transparent = alpha
-    s.render.resolution_x, s.render.resolution_y = int(w * SCALE), int(h * SCALE)
-    s.view_settings.view_transform = "AgX"; s.view_settings.look = "AgX - Punchy"; s.view_settings.exposure = .75 if not alpha else 1.0
-    s.render.image_settings.file_format = "PNG"
-    s.render.filepath = os.path.join(OUT, name + ".png")
+    s.render.engine = "CYCLES"; s.cycles.samples = samples; s.cycles.use_denoising = True; s.cycles.max_bounces = bounces; s.cycles.caustics_reflective = False
+    s.render.film_transparent = True; s.render.resolution_x, s.render.resolution_y = w, h
+    s.view_settings.view_transform = "Standard"
+    s.render.image_settings.file_format = "PNG"; s.render.filepath = os.path.join(OUT, name + ".png")
     bpy.ops.render.render(write_still=True)
 
 
-for name in WANT:
-    R.seed(7); clear()
-    if name == "stall":
-        stall()
-        world(True)
-        light("SUN", (-7, -6, 4.2), (0, 0, 1), 6.4, "#ffc98c", .03)
-        light("AREA", (1.2, -.6, 2.3), (0, .3, 1.2), 26, "#ffcf8a", 1.6)
-        # a soft pink cloud bank
-        puff = mat("#fff3e8", 1, emit=.22)
-        for x, z, k in ((-13, 24, 1.25), (9, 27.5, 1), (17, 20.5, .8), (-19, 17.5, .7), (-1, 32, .7)):
-            for i in range(13):
-                a = R.uniform(-1, 1)
-                ball(puff, (x + a * 5.2 * k, 60 + R.uniform(-1, 1), z + R.uniform(0, 2.1) * (1 - a * a) * k), (1.0 + 1.25 * (1 - a * a)) * k, (1.15, 1, .92))
-        camera((-.9, -9.6, 2.35), (0, 0, 2.0), 45)
-        shoot("stall", 1200, 1400, 80, False)
+# Each icon: how far it turns, and what centres and sizes it.
+ICONS = {"cutcoin": (-.32, 0, 1), "phone": (.42, 0, 1), "megaphone": (-.55, 0, 1), "receipt": (-.3, 0, 1), "stand": (.4, 0, 1), "lantern": (0, 0, 1), "hongbao": (.35, 0, 1),
+         "tote": (.25, -.85, 1.12), "zobo": (0, -1.0, 1.55), "jollof": (0, -.62, 1.35), "charger": (-.2, -.75, 1.35)}
+
+for name in WANT or ["market", *ICONS]:
+    if name == "market":
+        for i in range(FRAMES):
+            R.seed(7); clear(); market(i / FRAMES); world("#ffe9d2", .62)
+            light("SUN", (-8, -6, 8.5), (0, 0, 0), 2.5, "#ffe2bd", .12)
+            c = camera((-9.5, -17, 13.5), (0, -.1, .75), 50); c.type = "ORTHO"; c.ortho_scale = 16.6
+            shoot(f"market{i:02d}", 1280, 900, 20, 3)
         continue
-    view = {"zobo": ((0, -4.4, 1.5), (0, 0, .62), 82), "jollof": ((0, -4.2, 2.3), (0, 0, .42), 82), "charger": ((.2, -4.6, 2.2), (.27, 0, .40), 82),
-            "tote": ((.5, -5.4, 1.5), (0, 0, .78), 82), "coin": ((0, -5, .5), (0, 0, 0), 82), "wallet": ((0, -5, 1.6), (0, 0, .52), 82), "stand": ((0, -5, 1.2), (0, 0, .52), 95), "ribbon": ((0, -14, 0), (0, 0, 0), 62)}[name]
-    turn = {"zobo": .0, "coin": .5, "wallet": .35, "tote": .15, "stand": .3, "ribbon": 0, "charger": -.25, "jollof": 0}[name]
-    group(globals()[name], rot=(.08 if name == "coin" else 0, -.12 if name in ("coin", "wallet") else 0, turn))
-    world(False)
-    light("AREA", (-3, -3.5, 4), (0, 0, .4), 260, "#fff0dc", 2)
-    light("AREA", (3.5, -1, 2), (0, 0, .4), 70, "#ffc9a0", 3)
-    light("AREA", (0, 3, 3), (0, 0, .5), 120, "#ffffff", 2)
-    camera(*view)
-    shoot(name, *((900, 1200) if name == "ribbon" else (480, 480)), 96, True)
+    turn, z, scale = ICONS[name]
+    R.seed(7); clear()
+    group(lambda: group(globals()[name], (-.3 if name == "charger" else 0, 0, z), scale), rot=(0, 0, turn)); world("#ffeedd", .65)
+    light("SUN", (-5, -6, 8), (0, 0, 0), 2.2, "#ffe6c8", .15)
+    camera((0, -7, 2.2), (0, 0, 0), 78)
+    shoot(name, 480, 480, 56)

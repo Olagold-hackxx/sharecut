@@ -1,7 +1,6 @@
 import qrcode from "qrcode-generator";
-import ribbon from "../img/ribbon.webp";
-import coin from "../img/coin.webp";
-import wallet from "../img/wallet.webp";
+import { t, zh } from "./lang";
+import { PICTURES } from "./pictures";
 
 function matrix(text: string) {
   const q = qrcode(0, "M");
@@ -52,46 +51,40 @@ export async function statusImage(name: string, shop: string, link: string): Pro
   c.width = 1080;
   c.height = 1920;
   const g = c.getContext("2d")!;
-  const [back, money, purse] = await Promise.all([ribbon, coin, wallet].map(async (src) => { const i = Object.assign(new Image(), { src }); await i.decode(); return i; }));
-  await Promise.all(['400 200px Anton', '600 50px "Inter Tight"'].map((f) => document.fonts.load(f)));
-  const ink = "#0d0b09";
-  g.fillStyle = "#f6ecd6";
+  const words = [t("Buy with"), t("my code"), t("Testnet, no real money"), t("{name} at {shop}", { name, shop }), t("Show this at the counter")];
+  const face = 'Epilogue, "Inter Tight", "Noto Sans SC", sans-serif';
+  const [envelope, lantern, coin] = await Promise.all([PICTURES.hongbao, PICTURES.lantern, PICTURES.coin].map(async (src) => { const i = Object.assign(new Image(), { src }); await i.decode(); return i; }));
+  await Promise.all([700, 500].map((weight) => document.fonts.load(`${weight} 60px ${face}`, words.join(""))));
+  const [apricot, cream, cocoa, red] = ["#f6d3b5", "#fdf4ea", "#34170d", "#b8321f"];
+  const write = (text: string, y: number, weight: number, size: number, colour: string, width = 940) => {
+    g.font = `${weight} ${size}px ${face}`;
+    g.fillStyle = colour;
+    g.fillText(fit(g, text, width), 540, y);
+  };
+  const round = (x: number, y: number, w: number, h: number, r: number, colour: string) => { g.fillStyle = colour; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
+  g.fillStyle = apricot;
   g.fillRect(0, 0, 1080, 1920);
-  g.drawImage(back, -180, 0, 1440, 1920);
-  g.fillStyle = "#ffd27a";
-  g.fillRect(0, 0, 1080, 110);
-  g.fillStyle = ink;
+  g.fillStyle = "#fae3cd"; // a moon behind the code
+  g.beginPath();
+  g.arc(540, 1130, 640, 0, 7);
+  g.fill();
   g.textAlign = "center";
-  g.font = '700 44px "Inter Tight", sans-serif';
-  g.fillText("Testnet, no real money", 540, 70);
-  g.font = "400 290px Anton, Impact, sans-serif";
-  g.fillText("BUY WITH", 540, 430);
-  g.fillText("MY CODE", 540, 720);
-  g.font = '600 50px "Inter Tight", sans-serif';
-  const who = fit(g, `${name} at ${shop}`, 860);
-  const half = g.measureText(who).width / 2 + 46;
-  g.beginPath();
-  g.roundRect(540 - half, 772, half * 2, 96, 48);
-  g.fill();
-  g.fillStyle = "#fff";
-  g.fillText(who, 540, 837);
-  g.fillStyle = ink;
-  g.beginPath();
-  g.roundRect(162, 912, 756, 756, 48);
-  g.fill();
-  drawQr(g, link, 170, 920, 740);
-  g.drawImage(purse, 806, 706, 250, 250);
-  g.drawImage(money, 10, 1540, 300, 300);
-  g.fillStyle = "#fff";
-  g.beginPath();
-  g.roundRect(230, 1712, 620, 138, 69);
-  g.fill();
-  g.fillStyle = ink;
-  g.font = '600 46px "Inter Tight", sans-serif';
-  g.fillText("Show this at the counter", 540, 1772);
-  g.font = '500 32px "Inter Tight", sans-serif';
-  g.fillText(fit(g, link.replace(/^https?:\/\//, "").replace(/\?.*/, ""), 560), 540, 1822);
-  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("Could not make the picture."))), "image/png"));
+  write(words[2], 110, 500, 40, cocoa);
+  g.letterSpacing = zh ? "0px" : "-9px";
+  write(words[0], 340, 700, zh ? 200 : 190, cocoa);
+  write(words[1], zh ? 570 : 520, 700, zh ? 200 : 190, cocoa);
+  g.letterSpacing = "0px";
+  write(words[3], 690, 500, 50, cocoa);
+  round(160, 760, 760, 760, 64, "#fff");
+  drawQr(g, link, 170, 770, 740);
+  g.drawImage(lantern, 28, 0, 200, 200);
+  g.drawImage(lantern, 852, 0, 200, 200);
+  g.drawImage(coin, 14, 1530, 230, 230);
+  g.drawImage(envelope, 850, 1520, 240, 240);
+  round(240, 1660, 600, 160, 80, red);
+  write(words[4], 1732, 700, zh ? 46 : 40, cream, 540);
+  write(link.replace(/^https?:\/\//, "").replace(/\?.*/, ""), 1786, 500, 32, cream, 530);
+  const blob = await new Promise<Blob>((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error(t("Could not make the picture.")))), "image/png"));
   return new File([blob], "sharecut-status.png", { type: "image/png" });
 }
 
