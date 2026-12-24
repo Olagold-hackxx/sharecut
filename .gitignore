@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+.cache/
+.run/
+*.db
+*.db-shm
+*.db-wal
+.env

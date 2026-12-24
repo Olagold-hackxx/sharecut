@@ -1,0 +1,7 @@
+[Unit]
+Description=Write yesterday's ShareCut log
+
+[Service]
+Type=oneshot
+User=sharecut
+ExecStart=/opt/sharecut/service/target/release/sharecut -c /etc/sharecut/sharecut.toml export-logs --out /var/lib/sharecut/pilot-logs

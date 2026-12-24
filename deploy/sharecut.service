@@ -1,0 +1,20 @@
+[Unit]
+Description=ShareCut payout service and web pages (testnet)
+After=fnn@shop.service fnn@hosted.service
+Wants=fnn@shop.service fnn@hosted.service
+
+[Service]
+User=sharecut
+Environment=HOME=/var/lib/sharecut
+WorkingDirectory=/var/lib/sharecut
+ExecStart=/opt/sharecut/service/target/release/sharecut -c /etc/sharecut/sharecut.toml serve
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sharecut
+
+[Install]
+WantedBy=multi-user.target
