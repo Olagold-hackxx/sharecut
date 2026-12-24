@@ -2,7 +2,13 @@
 
 What we learned running FNN and its browser node. Everything here was seen with unpatched **FNN v0.10.1** and **`@nervosnetwork/fiber-js` 0.10.1**.
 
-> **All measurements so far are from a private local CKB chain, not testnet.** No testnet payment hash has been recorded yet, and none of the bugs below has been reported upstream yet. Both are needed to close week 1.
+**First testnet results, 24 December 2026.** All 21 failure-lab runs passed on public testnet, listed in [FAILURE_LAB.md](FAILURE_LAB.md). One example:
+
+- Sale `0x5ddef3be4a2b9fccd1bffc74fb538757657c9c76d7b302e7f11b2091ee09c81a`, paid out by `0x5d2181b0941a7b61ca185302793ce7775f6532e89f752f684cb65651cf62dc82`
+- Over the channel opened in [`0xe5b8315b…`](https://testnet.explorer.nervos.org/transaction/0xe5b8315bbfd3228acdfa81851c5698be441b369d92a1b26311fc5d18aad881f6)
+- A promoter was ready about 70 s after signing up
+
+The nodes ran on one development machine, not yet on the VPS or over a phone network. The bugs below have not been reported upstream yet.
 
 ## Week 1 decisions
 
@@ -14,7 +20,7 @@ What we learned running FNN and its browser node. Everything here was seen with 
 
 **Why polling.** FNN has its own event stream (`subscribe_store_changes` over WebSocket), but it does not replay what you missed while disconnected, so a poll would be needed anyway to be sure. Polling alone was as fast: over five invoices, a 50 ms poll saw `Paid` after 168 to 273 ms and the event stream after 161 to 263 ms. The service polls every second. FiberFlow itself was **not** tested; this comparison is against FNN's own events.
 
-**The keysend.** The shop opens a private one-way channel to the browser node and sends 2.5 CKB with the sale's payment hash in custom record `0x1`. Local run: payment `0x6c2a09e9b4eab00832c4d9120851a8999c10346c63a271c8466aa6e20fec190a` succeeded and the browser balance went from 0 to 2.5 CKB.
+**The keysend.** The shop opens a private one-way channel to the browser node and sends 2.5 CKB with the sale's payment hash in custom record `0x1`. On a local chain, payment `0x6c2a09e9b4eab00832c4d9120851a8999c10346c63a271c8466aa6e20fec190a` succeeded and the browser balance went from 0 to 2.5 CKB.
 
 ## Likely bugs, to report upstream
 
@@ -36,6 +42,7 @@ To reproduce 1: run `node lab/failure-lab.ts node-restart` with the `disagreeSin
 - **`list_payments` is paged.** It returns 15 by default and 500 at most, ordered by hash, not time. A search must read every page.
 - **Receivers can't read custom records.** No RPC or browser method shows them, so a promoter's wallet can't tell which sale a payout was for. The receipts page makes that link.
 - **30 seconds of silence closes a channel.** A phone that vanishes in the middle of a payment, rather than before it, costs a force-close. The payout then waits for the chain to settle it, and is sent again only if FNN reports that it failed. This needs a testnet measurement: how long does that take?
+- **The default CKB node is too slow.** FNN's testnet config points at `testnet.ckbapp.dev`, which took 20 s to serve the genesis block (measured 24 December 2026). FNN gives up sooner, so no channel could be funded: `Failed to fund channel (attempt 4/5)`. `testnet.ckb.dev` took 1 s and works. The VPS files use it.
 - **16 inbound peers by default.** Every open promoter page is one. The shop node sets `max_inbound_peers` to 300.
 - **`store_sync_writes` is off by default**, so a power cut can lose the last writes. Both VPS nodes turn it on.
 - **The browser node is big:** 16.6 MB, or 6.0 MB with Brotli. It is loaded once and cached. It also needs `SharedArrayBuffer`, so every page is served with COOP and COEP headers.

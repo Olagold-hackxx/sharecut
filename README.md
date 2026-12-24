@@ -52,11 +52,19 @@ Six ways to break a payout, plus one extra, three runs each. It kills real nodes
 node lab/failure-lab.ts
 ```
 
-This takes about 4 minutes and rewrites `FAILURE_LAB.md`. To run one scenario:
+This uses a local chain and takes about 4 minutes. To run one scenario:
 
 ```bash
 node lab/failure-lab.ts node-restart
 ```
+
+The published results come from public testnet. This run takes longer, asks the [faucet](https://faucet.nervos.org) for 30,000 test CKB the first time, and rewrites `FAILURE_LAB.md`:
+
+```bash
+LAB_NET=testnet node lab/failure-lab.ts
+```
+
+If you are behind an HTTPS proxy, also set `NODE_USE_ENV_PROXY=1`.
 
 ## Other checks
 

@@ -1,6 +1,6 @@
 # Running on a VPS (testnet)
 
-> These files have been checked for syntax, but not yet run on a real server. Expect to fix something on the first go, and update this page when you do.
+> These files have been checked for syntax, but not yet run on a real server. The same nodes, settings and service have been run on testnet from a development machine. Expect to fix something on the first go, and update this page when you do.
 
 You need an x86-64 Ubuntu or Debian server with 2 GB of RAM, and two DNS names pointing at it: one for the site (`sharecut.example.com`) and one for the Fiber node (`fiber.example.com`). Open ports 80, 443 and 8228. **Keep 8227 and 8237 closed**: they control the nodes and their coins. They listen on localhost only.
 

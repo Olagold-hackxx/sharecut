@@ -1,6 +1,7 @@
 // Failure lab: breaks ShareCut on purpose, and checks that every sale still pays exactly once.
 //
-//   node failure-lab.ts               all scenarios, 3 runs each, writes FAILURE_LAB.md
+//   node failure-lab.ts               all scenarios, 3 runs each, on a local chain
+//   LAB_NET=testnet node failure-lab.ts   the same on public testnet, writes FAILURE_LAB.md
 //   node failure-lab.ts crash-before-send   one scenario, prints its runs, writes nothing
 //
 // Each scenario gets its own chain, nodes, service and browser, so several run at once.
@@ -14,10 +15,12 @@ import { chromium, CHAIN_MS, PromoterTab, Stack, TESTNET, type StackOptions } fr
 
 const RUNS = 3;
 const PARALLEL = Number(process.env.LAB_PARALLEL ?? (TESTNET ? 1 : 3));
+const REPORT = TESTNET ? join(ROOT, "FAILURE_LAB.md") : join(ROOT, ".run/lab/report.md");
 const OUT = join(ROOT, TESTNET ? ".run/lab-testnet" : ".run/lab");
 
 interface Run { sale: string; payouts: string[]; attempts: number; expected: number; received: string; notes: string; seconds: number; pass: boolean; error?: string }
-interface Result { scenario: string; runs: Run[] }
+interface Result { scenario: string; runs: Run[]; channels?: string[] }
+/** Only testnet results are published. A local run is for checking changes. */
 interface Ctx { s: Stack; tab: PromoterTab; browserPid: number; pubkey: string; i: number; note: (t: string) => void }
 interface Scenario {
   title: string;
@@ -183,6 +186,7 @@ async function runScenario(name: string): Promise<Result> {
   const sc = SCENARIOS[name];
   const s = new Stack({ dir: TESTNET ? join(ROOT, ".run/testnet") : join(OUT, name), port: TESTNET ? 22800 : 22000 + Object.keys(SCENARIOS).indexOf(name) * 20, ...sc.options });
   const runs: Run[] = [];
+  let funded: string[] = [];
   const server = await chromium.launchServer();
   const browser = await chromium.connect(server.wsEndpoint());
   try {
@@ -223,12 +227,14 @@ async function runScenario(name: string): Promise<Result> {
       console.log(`${run.pass ? "PASS" : "FAIL"} ${name} run ${c.i}: payouts ${run.payouts.length}/${run.expected}, wallet +${Number(run.received) / Number(CKB)} CKB, ${run.seconds}s. ${run.notes} ${run.error ?? ""}`);
       if (!run.pass) break;
     }
+    // An outpoint is the funding transaction hash followed by a 4-byte index.
+    funded = (await channels(c)).map((x: any) => x.channel_outpoint.slice(0, 66));
     if (runs.every((r) => r.pass)) s.cli(["audit"]); // throws if the service's own audit disagrees
   } finally {
     await server.kill();
     await s.stop();
   }
-  return { scenario: name, runs };
+  return { scenario: name, runs, channels: funded };
 }
 
 // --- all scenarios, and the report ---
@@ -248,7 +254,9 @@ function report(results: Result[]): string {
 
 Run on ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC, against unpatched FNN v0.10.1 and the official browser node (\`@nervosnetwork/fiber-js\` 0.10.1).
 
-**These runs used a private local CKB chain, not public testnet**, so the payment hashes below cannot be looked up by anyone else. Failures such as killing the shop node are caused for real, on real nodes. D2 still needs a testnet run.
+${TESTNET
+    ? `**These runs used public CKB testnet.** Fiber payments happen off-chain between two nodes, so a payment hash cannot be looked up in an explorer. The transactions that opened each promoter's channel can be, and are linked under each scenario. The nodes, the service and the browsers all ran on one machine.`
+    : "**These runs used a private local chain, not testnet.**"}
 
 Each run is judged from outside the payout service:
 
@@ -273,7 +281,7 @@ Expected: ${SCENARIOS[r.scenario].expect}
 | Run | Sale payment hash | Payout payment hash | Wallet | Actual result |
 | --- | --- | --- | --- | --- |
 ${r.runs.map(row).join("\n")}
-`).join("\n")}`;
+${TESTNET && r.channels?.length ? `\nChannel opened on testnet: ${r.channels.map((t) => `[\`${t.slice(0, 10)}…${t.slice(-6)}\`](https://testnet.explorer.nervos.org/transaction/${t})`).join(", ")}\n` : ""}`).join("\n")}`;
 }
 
 async function runAll(): Promise<void> {
@@ -286,9 +294,9 @@ async function runAll(): Promise<void> {
     }
   }));
   const results = Object.keys(SCENARIOS).map((n) => JSON.parse(readFileSync(join(OUT, `${n}.json`), "utf8")) as Result);
-  writeFileSync(join(ROOT, "FAILURE_LAB.md"), report(results));
+  writeFileSync(REPORT, report(results));
   const bad = results.flatMap((r) => r.runs).filter((r) => !r.pass).length;
-  console.log(bad ? `${bad} runs FAILED` : "all runs passed", "- see FAILURE_LAB.md");
+  console.log(bad ? `${bad} runs FAILED` : "all runs passed", `- see ${REPORT}`);
   process.exitCode = bad ? 1 : 0;
 }
 
@@ -296,7 +304,7 @@ const only = process.argv[2];
 if (!only) await runAll();
 else if (only === "report") {
   const results = Object.keys(SCENARIOS).map((n) => JSON.parse(readFileSync(join(OUT, `${n}.json`), "utf8")) as Result);
-  writeFileSync(join(ROOT, "FAILURE_LAB.md"), report(results));
+  writeFileSync(REPORT, report(results));
 } else if (!SCENARIOS[only]) {
   console.error(`Unknown scenario. Pick one of: ${Object.keys(SCENARIOS).join(", ")}`);
   process.exitCode = 1;
