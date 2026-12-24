@@ -2,6 +2,7 @@ import { api, ApiError, CHANNELS, config, cut, duration, linkFor, naira, when, t
 import { busy, copy, every, h, hash, lostPage, show, toast } from "../lib/ui";
 import { qrSvg, statusImage } from "../lib/qr";
 import type { Wallet } from "../lib/node";
+import { stallPicture, thing } from "../lib/pictures";
 import { waiting } from "../lib/wording";
 
 interface Me {
@@ -34,10 +35,10 @@ async function signup(): Promise<void> {
   const name = h("input", { name: "name", required: true, maxlength: 24, autocomplete: "nickname", placeholder: "Ada" });
   const shop = h("select", { name: "shop" }, ...shops.map((s) => h("option", { value: s.id, selected: s.id === wanted }, s.name)));
   const note = h("p", { class: "soft small", "aria-live": "polite" }, "Customers and the shop will see your nickname. The public receipts won't.");
-  show(h("section", { class: "narrow" },
-    h("h1", {}, "Get your QR and earn 5%"),
-    h("p", { class: "lead" }, "Share it with friends. When they buy, your cut lands on this page. It is test money, for trying the idea out."),
-    h("form", { class: "card", onsubmit: busy(async () => {
+  show(h("section", { class: "hero" }, h("div", { class: "scene join" }, stallPicture(), h("div", { class: "money paid" }, h("span", {}, "Your cut", h("i", { "aria-hidden": "true" })), h("b", {}, "5%"), h("span", {}, "Of every sale"))),
+    h("div", { class: "hero-text" }, h("h1", {}, "Get your QR.", h("em", {}, "Earn 5%.")),
+    h("p", { class: "lead" }, "When a friend buys with it, your cut lands on this page. It's test money, for trying the idea out."),
+    h("form", { class: "stack join-form", onsubmit: busy(async () => {
       note.textContent = "Setting up your wallet. The first time downloads about 6 MB.";
       try {
         const { startWallet } = await import("../lib/node");
@@ -49,7 +50,7 @@ async function signup(): Promise<void> {
         throw e;
       }
       await main();
-    }) }, h("label", {}, "Nickname", name), h("label", {}, "Shop", shop), h("button", { class: "cta", type: "submit" }, "Get my QR"), note)));
+    }) }, h("label", {}, "Nickname", name), h("label", {}, "Shop", shop), h("button", { class: "cta go wide", type: "submit" }, "Get my QR"), note))));
 }
 
 function readiness(me: Me): { good: boolean; pill: string; text: string } {
@@ -69,6 +70,7 @@ async function profile(first: Me): Promise<void> {
   const pill = h("span", { class: "pill" });
   const state = h("p", { class: "soft small", "aria-live": "polite" });
   const stats = h("dl", { class: "stats" });
+  const pics = [thing("tote"), thing("coin"), thing("wallet")];
   const list = h("ul", { class: "lines" });
   const mode = h("div", { class: "stack" });
   let me = first;
@@ -80,9 +82,9 @@ async function profile(first: Me): Promise<void> {
     pill.textContent = r.pill;
     state.textContent = r.text;
     stats.replaceChildren(
-      h("div", {}, h("dt", {}, "Referred sales"), h("dd", {}, me.totals.sales)),
-      h("div", {}, h("dt", {}, "Total earned"), h("dd", {}, naira(me.totals.earned_naira))),
-      h("div", {}, h("dt", {}, "Payouts received"), h("dd", {}, me.totals.sent)));
+      h("div", {}, pics[0], h("dt", {}, "Referred sales"), h("dd", {}, me.totals.sales)),
+      h("div", {}, pics[1], h("dt", {}, "Total earned"), h("dd", {}, naira(me.totals.earned_naira))),
+      h("div", {}, pics[2], h("dt", {}, "Payouts received"), h("dd", {}, me.totals.sent)));
     list.replaceChildren(...(me.sales.length
       ? me.sales.map((s) => h("li", { class: "stack", style: "gap:2px" },
           h("div", { class: "row" }, h("strong", { class: "num" }, `+${naira(cut(s.naira))}`),
@@ -107,20 +109,17 @@ async function profile(first: Me): Promise<void> {
     }) }, me.mode === "hosted" ? "Use my own wallet" : "Use a hosted account")));
 
   show(h("section", { class: "narrow" },
-    h("div", { class: "row" },
-      h("div", { class: "row", style: "justify-content:start" }, h("div", { class: "avatar", "aria-hidden": "true" }, [...me.name][0].toUpperCase()),
-        h("div", {}, h("h1", { style: "font-size:28px" }, me.name), h("p", { class: "soft" }, `Promoter for ${me.shop}`))),
-      pill),
+    h("div", { class: "cover" }, stallPicture(), h("div", {}, h("h1", {}, me.name), h("p", {}, `Promoter for ${me.shop}`), pill)),
+    stats,
     state,
     h("div", { class: "card center" }, qrSvg(link, `Your personal QR code, code ${me.id}`), h("p", { class: "num" }, "Code: ", h("strong", {}, me.id)),
       h("div", { class: "stack wide" },
-        h("button", { class: "cta wide", onclick: busy(() => shareStatus(me)) }, "Share on WhatsApp status"),
+        h("button", { class: "cta go wide", onclick: busy(() => shareStatus(me)) }, "Share on WhatsApp status"),
         h("button", { class: "btn wide", onclick: busy(() => shareGroup(me)) }, "Send to a group chat"),
         h("div", { class: "wrap", style: "justify-content:center;column-gap:24px" },
           h("button", { class: "link", onclick: () => copy(link, "Link") }, "Copy link"),
           h("a", { class: "link", href: `/print?ref=${me.id}` }, "Print my card"),
           me.shop_id === "demo" ? h("a", { class: "link", href: `/r/${me.id}`, target: "_blank" }, "Buy with my link") : null))),
-    stats,
     h("div", { class: "card" }, h("h2", {}, "Payouts"), list),
     h("div", { class: "card" }, mode),
     h("p", { class: "soft small" }, "On public receipts you appear as ", h("code", {}, me.public_id), ". ", h("a", { href: "/receipts" }, "Check the receipts"))));

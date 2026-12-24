@@ -1,5 +1,6 @@
 import { api, ApiError, CHANNELS, cut, naira, newRef, parseCode, when, type Channel, type Receipt, type Sale } from "../lib/api";
 import { busy, every, h, lostPage, show, toast } from "../lib/ui";
+import { thing } from "../lib/pictures";
 import { waiting } from "../lib/wording";
 
 interface Shop { id: string; name: string; sales: Receipt[] }
@@ -39,8 +40,8 @@ function home(shop: Shop): void {
     h("span", { class: s.payout_status === "sent" ? "pill good" : "pill" }, s.payout_status === "sent" ? `${naira(cut(s.naira))} paid` : `${naira(cut(s.naira))} queued`)))
     : [h("li", { class: "soft" }, "No referred sales yet.")]));
   draw(shop.sales);
-  show(h("section", { class: "narrow" }, h("h1", {}, shop.name),
-    h("button", { class: "cta wide big", onclick: () => scan(performance.now()) }, "New referred sale"),
+  show(h("section", { class: "narrow" }, h("h1", { style: "font-size:40px" }, shop.name),
+    h("button", { class: "cta new-sale", onclick: () => scan(performance.now()) }, "New referred sale", thing("stand")),
     h("div", { class: "card" }, h("h2", {}, "Latest sales"), list),
     h("a", { href: `/print?shop=${shop.id}` }, "Print the counter stand")));
   stopPolling();
@@ -121,7 +122,7 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
   const client_ref = newRef();
   let log_ms: number | undefined;
   const input = h("input", { class: "amount num", inputmode: "numeric", autocomplete: "off", "aria-label": "Sale amount in naira", placeholder: "₦0" });
-  const gets = h("p", { class: "center" }, `${p.name} gets 5%`);
+  const gets = h("p", { class: "gets" }, `${p.name} gets 5%`);
   // The QR says where it was shared. The owner can correct that with one tap.
   const source = h("div", { class: "choices", role: "radiogroup", "aria-label": "Where did the customer see the code?" },
     ...(Object.keys(CHANNELS) as Channel[]).map((c) => h("label", {}, h("input", { type: "radio", name: "channel", value: c, checked: c === channel, onchange: () => { channel = c; } }), h("span", {}, CHANNELS[c]))));
@@ -134,7 +135,7 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
     if (!value()) throw new Error("Enter the amount the customer paid.");
     log_ms ??= Math.round(performance.now() - started);
     done(p.name, await api<Sale>("/api/counter/sales", { promoter: p.id, naira: value(), channel, client_ref, log_ms }, auth()));
-  }) }, h("h1", { class: "center" }, "How much did they pay?"), input, gets, source,
+  }) }, h("h1", { class: "center", style: "font-size:40px" }, "How much did they pay?"), input, gets, source,
     h("button", { class: "cta wide big", type: "submit" }, "Log sale"),
     h("button", { class: "link", type: "button", onclick: () => void main() }, "Cancel")));
   input.focus();
@@ -142,7 +143,7 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
 
 function done(name: string, sale: Sale): void {
   const status = h("div", { class: "stack center", "aria-live": "polite" });
-  show(h("section", { class: "narrow" }, h("div", { class: "card center" }, h("h1", {}, "Sale logged"), h("p", { class: "lead" }, `${naira(sale.receipt.naira)}, referred by ${name}`), status),
+  show(h("section", { class: "narrow" }, h("div", { class: "card center logged" }, thing("coin"), h("h1", {}, "Sale logged"), h("p", { class: "lead" }, `${naira(sale.receipt.naira)}, referred by ${name}`), status),
     h("button", { class: "cta wide big", onclick: () => { stopPolling(); scan(performance.now()); } }, "New referred sale"),
     h("button", { class: "btn wide", onclick: () => { stopPolling(); void main(); } }, "Done")));
   stopPolling = every(1200, async () => {

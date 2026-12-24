@@ -19,6 +19,7 @@ The promoter's node is the official Fiber browser node, running inside their pag
 | --- | --- |
 | `service/` | Payout service and API (Rust, SQLite) |
 | `web/` | Demo shop, promoter, counter, receipts and print pages (TypeScript) |
+| `web/art/` | The scripts that model and render every picture on the pages, so all of them are ours (Blender) |
 | `lab/` | Local chain, week 1 spike and failure lab |
 | `deploy/` | [Running it on a VPS](deploy/README.md) |
 | `research/` | Pilot plan and interview guides |

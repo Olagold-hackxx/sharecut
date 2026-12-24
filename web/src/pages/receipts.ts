@@ -8,7 +8,7 @@ function card(r: Receipt): HTMLElement {
   const sent = r.payout_status === "sent";
   return h("article", { class: "card receipt" },
     h("div", { class: "row" },
-      h("div", {}, h("h2", { style: "font-size:17px" }, r.shop), h("p", { class: "soft small" }, `${when(r.created_at)}, ${CHANNELS[r.channel].toLowerCase()}${r.kind === "demo" ? ", demo" : ""}`)),
+      h("div", {}, h("h2", { style: "font-size:17px" }, r.shop), h("p", { class: "soft small" }, `${when(r.created_at)}, ${CHANNELS[r.channel]}${r.kind === "demo" ? ", demo" : ""}`)),
       r.status === "paid" ? h("span", { class: sent ? "pill good" : "pill" }, sent ? "Paid out" : "Queued") : h("span", { class: "pill off" }, r.status === "open" ? "Not paid yet" : "Expired")),
     h("div", { class: "pair" },
       h("div", {}, h("h3", { class: "soft" }, "Sale"), h("b", {}, naira(r.naira)), h("p", { class: "soft small" }, ckb(r.amount)), hash(r.sale_hash, "sale payment hash")),
@@ -20,7 +20,7 @@ function card(r: Receipt): HTMLElement {
 async function main(): Promise<void> {
   if (only) {
     const one = h("div", {});
-    show(h("section", { class: "narrow" }, h("h1", {}, "Receipt"), one, h("a", { href: "/receipts" }, "All receipts")));
+    show(h("section", { class: "narrow" }, h("h1", { class: "center" }, "Receipt"), one, h("a", { class: "btn", href: "/receipts" }, "All receipts")));
     const draw = async () => one.replaceChildren(card((await api<Sale>(`/api/sales/${encodeURIComponent(only)}`)).receipt));
     await draw();
     every(3000, draw);
@@ -36,8 +36,8 @@ async function main(): Promise<void> {
     if (receipts.length) oldest = receipts[receipts.length - 1].created_at;
     more.hidden = receipts.length < 50;
   }) }, "Show older");
-  show(h("div", { class: "stack" }, h("h1", {}, "Receipts"),
-    h("p", { class: "lead" }, "Every referred sale and the payout it caused. Tap a payment hash to copy it. Promoters appear as scrambled IDs.")),
+  show(h("div", { class: "receipts-head" }, h("h1", {}, "Every sale, and the cut it paid"),
+    h("p", { class: "lead" }, "Tap a payment hash to copy it. Promoters appear as scrambled IDs.")),
     totals, list, older, h("div", {}, more));
   // Tells the server once per visit that a promoter looked, for the pilot's RQ3.
   const token = localStorage.getItem("sharecut.promoter");

@@ -1,17 +1,14 @@
 import { api, config, linkFor, type Card } from "../lib/api";
 import { h, lostPage, show } from "../lib/ui";
+import { thing } from "../lib/pictures";
 import { qrSvg } from "../lib/qr";
+import ribbon from "../img/ribbon.webp";
 
 const params = new URLSearchParams(location.search);
 
-function coins(): HTMLElement {
-  const box = h("div", { class: "coins", "aria-hidden": "true" });
-  box.innerHTML = [0, 1, 2].map((i) => `<svg width="62" height="62" viewBox="0 0 64 64" style="transform:rotate(${(i - 1) * 14}deg)"><ellipse cx="32" cy="36" rx="27" ry="26" fill="#1d1510"/><circle cx="32" cy="30" r="26" fill="${i === 1 ? "#fff3e2" : "#ffc94d"}" stroke="#1d1510" stroke-width="3"/><path d="M32 30V12a18 18 0 0 1 17 12z" fill="#cf3a1e" stroke="#1d1510" stroke-width="2.5" stroke-linejoin="round"/></svg>`).join("");
-  return box;
-}
-
 const sheet = (title: string, sub: string, link: string, label: string, foot: string) =>
-  h("article", { class: "sheet" }, h("p", { class: "strip" }, "Testnet, no real money"), coins(), h("h1", {}, title), h("p", { style: "font-size:20px;font-weight:650" }, sub), qrSvg(link, label), h("p", { style: "font-weight:700" }, foot));
+  h("article", { class: "sheet" }, h("img", { class: "ribbon", src: ribbon, alt: "" }), h("p", { class: "strip" }, "Testnet, no real money"),
+    h("h1", {}, title), h("p", { class: "who" }, sub), h("div", { class: "code" }, qrSvg(link, label), thing("coin", { class: "on" }), thing("wallet", { class: "on" })), h("p", { class: "foot" }, foot));
 
 async function main(): Promise<void> {
   const ref = params.get("ref");
