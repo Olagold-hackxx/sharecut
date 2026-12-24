@@ -6,7 +6,7 @@ What we learned running FNN and its browser node. Everything here was seen with 
 
 - Sale `0x5ddef3be4a2b9fccd1bffc74fb538757657c9c76d7b302e7f11b2091ee09c81a`, paid out by `0x5d2181b0941a7b61ca185302793ce7775f6532e89f752f684cb65651cf62dc82`
 - Over the channel opened in [`0xe5b8315b…`](https://testnet.explorer.nervos.org/transaction/0xe5b8315bbfd3228acdfa81851c5698be441b369d92a1b26311fc5d18aad881f6)
-- A promoter was ready about 70 s after signing up
+- The eight promoters who joined were ready 85 to 129 s after signing up
 
 The nodes ran on one development machine, not yet on the VPS or over a phone network. The bugs below have not been reported upstream yet.
 
