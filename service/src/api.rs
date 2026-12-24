@@ -18,7 +18,7 @@ use crate::config::CUT_PERCENT;
 use crate::db::{DEMO_SHOP, NewSale, Promoter, ReceiptFilter, now_ms, random_id};
 use crate::engine::Engine;
 
-const CHANNELS: [&str; 3] = ["in_person", "whatsapp_status", "group_chat"];
+const CHANNELS: [&str; 4] = ["in_person", "whatsapp_status", "group_chat", "other"];
 const HOUR: i64 = 3_600_000;
 
 /// (bucket, address) -> (window start, count)
@@ -371,8 +371,14 @@ struct ReceiptQuery {
     before: Option<i64>,
 }
 
-async fn receipts(State(app): S, Query(q): Query<ReceiptQuery>) -> Res {
+async fn receipts(State(app): S, headers: HeaderMap, Query(q): Query<ReceiptQuery>) -> Res {
     let db = &app.engine.db;
+    // The page sends this once per visit, when the visitor is a promoter (RQ3).
+    if headers.contains_key("x-visit")
+        && let Ok(p) = app.auth_promoter(&headers)
+    {
+        db.log("receipts_viewed", json!({"promoter": db.public_id(&p.id)}))?;
+    }
     let rows = db.receipts(&ReceiptFilter { before: q.before, paid_only: true, limit: 50, ..Default::default() })?;
     Ok(Json(json!({"receipts": rows, "totals": db.totals(None)?})))
 }

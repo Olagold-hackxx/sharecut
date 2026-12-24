@@ -39,8 +39,12 @@ async function main(): Promise<void> {
   show(h("div", { class: "stack" }, h("h1", {}, "Receipts"),
     h("p", { class: "lead" }, "Every referred sale and the payout it caused. Tap a payment hash to copy it. Promoters appear as scrambled IDs.")),
     totals, list, older, h("div", {}, more));
+  // Tells the server once per visit that a promoter looked, for the pilot's RQ3.
+  const token = localStorage.getItem("sharecut.promoter");
+  let visit: Record<string, string> | undefined = token ? { "x-visit": "1", authorization: `Bearer ${token}` } : undefined;
   const refresh = async () => {
-    const { receipts, totals: t } = await api<{ receipts: Receipt[]; totals: Totals }>("/api/receipts");
+    const { receipts, totals: t } = await api<{ receipts: Receipt[]; totals: Totals }>("/api/receipts", undefined, visit);
+    visit = undefined;
     totals.replaceChildren(
       h("div", {}, h("dt", {}, "Paid sales"), h("dd", {}, t.sales)),
       h("div", {}, h("dt", {}, "Payouts sent"), h("dd", {}, t.sent)),

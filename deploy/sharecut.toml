@@ -15,7 +15,7 @@ rpc_url = "http://127.0.0.1:8237"
 funding_ckb = 50000
 
 [ckb]
-rpc_url = "https://testnet.ckbapp.dev/"
+rpc_url = "https://testnet.ckb.dev/"
 cli_path = "/opt/sharecut/.cache/bin/ckb-cli"
 grant_key_path = "/var/lib/sharecut/grant.key"
 

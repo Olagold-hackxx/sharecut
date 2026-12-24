@@ -43,6 +43,9 @@ async function counterByCamera(tab: PromoterTab): Promise<void> {
   await page.goto(`${s.origin}/counter#${s.shopKey}`);
   await page.getByRole("button", { name: "New referred sale" }).click();
   await page.getByLabel("Sale amount in naira").fill("3500", { timeout: 15_000 });
+  check(await page.getByRole("radio", { name: "WhatsApp status" }).isChecked(), "the counter should know the code came from WhatsApp");
+  await page.getByText("Group chat", { exact: true }).click(); // the owner corrects it
+  await page.screenshot({ path: join(s.opts.dir, "counter.png") });
   await page.getByRole("button", { name: "Log sale" }).click();
   await page.getByText(`${tab.name} was paid ₦175`).waitFor({ timeout: 30_000 });
   ok("the counter camera read the WhatsApp picture, and the shop logged a sale");
@@ -69,14 +72,19 @@ try {
   check((await ada.balance()) === (25n * CKB) / 10n, "Ada's wallet should hold 2.5 CKB");
   check((await bola.balance()) === (175n * CKB) / 100n, "Bola's wallet should hold 1.75 CKB");
 
+  const look = await bola.context.newPage();
+  await look.goto(`${s.origin}/receipts`);
+  await look.locator(".receipt").first().waitFor();
+
   const out = join(s.opts.dir, "logs");
   const day = new Date(Date.now() + 3_600_000).toISOString().slice(0, 10);
   for (let i = 0; i < 2; i++) s.cli(["export-logs", "--day", day, "--out", out]); // the second must not fail or change lines
   const text = readFileSync(join(out, `${day}.jsonl`), "utf8");
   const log = text.trim().split("\n").map((l) => JSON.parse(l));
   const pilot = log.filter((e) => e.type === "sale_logged" && e.kind === "pilot");
-  check(pilot.length === 1 && pilot[0].channel === "whatsapp_status" && pilot[0].time_to_log_ms > 0, "the shop sale should be logged with its channel and time to log");
+  check(pilot.length === 1 && pilot[0].channel === "group_chat" && pilot[0].time_to_log_ms > 0, "the shop sale should be logged with its channel and time to log");
   check(log.filter((e) => e.type === "payout_sent").length === 3, "three payouts should be logged");
+  check(log.filter((e) => e.type === "receipts_viewed").length === 1, "the promoter's visit to the receipts page should be logged once");
   check(!tabs.some((t) => text.includes(t.id) || text.includes(t.name)), "the public log must not hold promoter codes or names");
   s.cli(["audit"]);
   ok("the log has the channel, time to log and no names, and the audit agrees with the node");

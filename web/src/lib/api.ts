@@ -16,7 +16,7 @@ export interface Receipt {
   payout_reason: string | null;
   sent_at: number | null;
 }
-export type Channel = "in_person" | "whatsapp_status" | "group_chat";
+export type Channel = "in_person" | "whatsapp_status" | "group_chat" | "other";
 export interface Totals { sales: number; sent: number; waiting: number; earned_naira: number; average_delay_ms: number }
 export interface Config {
   network: "testnet" | "devnet";
@@ -69,7 +69,7 @@ export const naira = (n: number) => "₦" + n.toLocaleString("en-NG", { maximumF
 export const cut = (n: number) => (n * 5) / 100;
 export const ckb = (shannons: string | bigint) => (Number(shannons) / 1e8).toLocaleString("en-NG", { maximumFractionDigits: 4 }) + " test CKB";
 
-export const CHANNELS: Record<Channel, string> = { in_person: "In person", whatsapp_status: "WhatsApp status", group_chat: "Group chat" };
+export const CHANNELS: Record<Channel, string> = { in_person: "In person", whatsapp_status: "WhatsApp status", group_chat: "Group chat", other: "Other" };
 export function asChannel(c: string | null): Channel {
   return c && c in CHANNELS ? (c as Channel) : "in_person";
 }

@@ -1,4 +1,4 @@
-import { api, ApiError, cut, naira, newRef, parseCode, when, type Channel, type Receipt, type Sale } from "../lib/api";
+import { api, ApiError, CHANNELS, cut, naira, newRef, parseCode, when, type Channel, type Receipt, type Sale } from "../lib/api";
 import { busy, every, h, lostPage, show, toast } from "../lib/ui";
 import { waiting } from "../lib/wording";
 
@@ -122,6 +122,9 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
   let log_ms: number | undefined;
   const input = h("input", { class: "amount num", inputmode: "numeric", autocomplete: "off", "aria-label": "Sale amount in naira", placeholder: "₦0" });
   const gets = h("p", { class: "center" }, `${p.name} gets 5%`);
+  // The QR says where it was shared. The owner can correct that with one tap.
+  const source = h("div", { class: "choices", role: "radiogroup", "aria-label": "Where did the customer see the code?" },
+    ...(Object.keys(CHANNELS) as Channel[]).map((c) => h("label", {}, h("input", { type: "radio", name: "channel", value: c, checked: c === channel, onchange: () => { channel = c; } }), h("span", {}, CHANNELS[c]))));
   const value = () => Number(input.value.replace(/\D/g, ""));
   input.addEventListener("input", () => {
     input.value = value() ? naira(value()) : "";
@@ -131,7 +134,7 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
     if (!value()) throw new Error("Enter the amount the customer paid.");
     log_ms ??= Math.round(performance.now() - started);
     done(p.name, await api<Sale>("/api/counter/sales", { promoter: p.id, naira: value(), channel, client_ref, log_ms }, auth()));
-  }) }, h("h1", { class: "center" }, "How much did they pay?"), input, gets,
+  }) }, h("h1", { class: "center" }, "How much did they pay?"), input, gets, source,
     h("button", { class: "cta wide big", type: "submit" }, "Log sale"),
     h("button", { class: "link", type: "button", onclick: () => void main() }, "Cancel")));
   input.focus();

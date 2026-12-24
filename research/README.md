@@ -2,11 +2,9 @@
 
 Published before the pilot, so nobody can move the goalposts afterwards.
 
-| File | Status |
+| File | What it is |
 | --- | --- |
-| [`plan-ai-draft.md`](plan-ai-draft.md) | AI draft, written from the project brief. Keep it unchanged |
-| [`interview-guides-ai-draft.md`](interview-guides-ai-draft.md) | AI draft of both sets of 8 questions. Keep it unchanged |
-| `plan.md` | **To do:** Abdul's edited version |
-| `interview-guides.md` | **To do:** Abdul's edited version |
+| [`plan.md`](plan.md) | The approved plan, hypotheses and interview guides, copied from the proposal |
+| [`pilot-additions-ai-draft.md`](pilot-additions-ai-draft.md) | AI draft of what the plan leaves open. Not yet reviewed by a person |
 
-The plan in [forum post #10](https://talk.nervos.org) is the approved baseline. These drafts were written without access to that post. Where they differ, the post wins: copy its text into the edited versions.
+**To do:** the proposal promises the original AI drafts next to the final version. They were made before this repo existed, so Abdul needs to add them.

@@ -10,15 +10,15 @@ import { spawn } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CKB, ROOT, rpc, sleep, until } from "./devnet.ts";
-import { chromium, PromoterTab, Stack, type StackOptions } from "./stack.ts";
+import { chromium, CHAIN_MS, PromoterTab, Stack, TESTNET, type StackOptions } from "./stack.ts";
 
 const RUNS = 3;
-const PARALLEL = Number(process.env.LAB_PARALLEL ?? 3);
-const OUT = join(ROOT, ".run/lab");
+const PARALLEL = Number(process.env.LAB_PARALLEL ?? (TESTNET ? 1 : 3));
+const OUT = join(ROOT, TESTNET ? ".run/lab-testnet" : ".run/lab");
 
 interface Run { sale: string; payouts: string[]; attempts: number; expected: number; received: string; notes: string; seconds: number; pass: boolean; error?: string }
 interface Result { scenario: string; runs: Run[] }
-interface Ctx { s: Stack; tab: PromoterTab; browserPid: number; i: number; note: (t: string) => void }
+interface Ctx { s: Stack; tab: PromoterTab; browserPid: number; pubkey: string; i: number; note: (t: string) => void }
 interface Scenario {
   title: string;
   expect: string;
@@ -95,7 +95,7 @@ const SCENARIOS: Record<string, Scenario> = {
       const before = (await channels(c)).length;
       const sale = await buy(c);
       await until("queued", async () => (await receipt(c.s, sale)).payout_reason === "channel_low");
-      await until("new channel", async () => (await channels(c)).length > before, 60_000);
+      await until("new channel", async () => (await channels(c)).length > before, CHAIN_MS);
       c.note(`queued as channel_low; channels ${before} → ${before + 1}`);
       return sale;
     },
@@ -143,7 +143,7 @@ async function peers(c: Ctx): Promise<any[]> {
   return (await rpc(c.s.shop.rpcUrl, "list_peers")).peers.filter((p: any) => p.pubkey !== c.s.hosted.pubkey);
 }
 async function channels(c: Ctx): Promise<any[]> {
-  return (await rpc(c.s.shop.rpcUrl, "list_channels", [{}])).channels.filter((x: any) => x.pubkey !== c.s.hosted.pubkey && x.state.state_name === "ChannelReady");
+  return (await rpc(c.s.shop.rpcUrl, "list_channels", [{}])).channels.filter((x: any) => x.pubkey === c.pubkey && x.state.state_name === "ChannelReady");
 }
 const online = (c: Ctx) => until("promoter online", async () => (await peers(c)).length === 1 && (await channels(c)).length > 0, 30_000);
 
@@ -181,7 +181,7 @@ async function crash(c: Ctx, fault: string, already: number): Promise<string> {
 
 async function runScenario(name: string): Promise<Result> {
   const sc = SCENARIOS[name];
-  const s = new Stack({ dir: join(OUT, name), port: 22000 + Object.keys(SCENARIOS).indexOf(name) * 20, ...sc.options });
+  const s = new Stack({ dir: TESTNET ? join(ROOT, ".run/testnet") : join(OUT, name), port: TESTNET ? 22800 : 22000 + Object.keys(SCENARIOS).indexOf(name) * 20, ...sc.options });
   const runs: Run[] = [];
   const server = await chromium.launchServer();
   const browser = await chromium.connect(server.wsEndpoint());
@@ -190,7 +190,8 @@ async function runScenario(name: string): Promise<Result> {
     const tab = await PromoterTab.signup(s, browser, "Ada", sc.shop);
     await tab.ready();
     const notes: string[] = [];
-    const c: Ctx = { s, tab, browserPid: server.process().pid, i: 0, note: (t) => notes.push(t) };
+    const c: Ctx = { s, tab, browserPid: server.process().pid, pubkey: "", i: 0, note: (t) => notes.push(t) };
+    c.pubkey = (await peers(c))[0].pubkey;
     await sc.setup?.(c);
     for (c.i = 1; c.i <= RUNS; c.i++) {
       const start = Date.now();

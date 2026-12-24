@@ -126,3 +126,10 @@ body.receipts { --paper: #f4f5f6; --line: #dadee2; --soft: #525b64; --ink: #1519
   main { padding: 0; }
   .sheet { print-color-adjust: exact; -webkit-print-color-adjust: exact; break-inside: avoid; }
 }
+
+.choices { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.choices label { display: block; cursor: pointer; }
+.choices input { position: absolute; opacity: 0; width: 1px; min-height: 0; height: 1px; }
+.choices span { display: flex; align-items: center; min-height: 44px; padding: 6px 14px; border: 2px solid var(--line); border-radius: 999px; background: var(--card); font-size: 15px; }
+.choices input:checked + span { border-color: var(--ink); background: var(--sun); }
+.choices input:focus-visible + span { outline: 3px solid var(--ink); outline-offset: 2px; }

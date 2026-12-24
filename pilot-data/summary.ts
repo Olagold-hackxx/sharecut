@@ -123,7 +123,10 @@ const hypotheses = [
 
 const real = new Set(events.filter((e) => e.type === "promoter_joined" && e.shop !== "demo" && !e.shop.startsWith("test")).map((e) => e.promoter).concat([...promoters]));
 const opens = events.filter((e) => e.type === "link_opened" && real.has(e.promoter) && inPilot(e));
-const channels = ["in_person", "whatsapp_status", "group_chat"];
+const channels = ["in_person", "whatsapp_status", "group_chat", "other"];
+const views = events.filter((e) => e.type === "receipts_viewed" && real.has(e.promoter) && inPilot(e));
+const hosted = new Set(events.filter((e) => e.type === "promoter_mode" && e.mode === "hosted" && real.has(e.promoter)).map((e) => e.promoter));
+const week = (s: Event) => (time(s) < start! + 7 * DAY ? 1 : 2);
 const delays = [...sentTo.values()].map((v) => v[0].queue_delay_ms as number);
 const notes = csv("field-notes.csv");
 const issues = csv("issues.csv");
@@ -154,13 +157,21 @@ ${table(["Channel", "Link opens", "Sales"], sales.length || opens.length ? chann
 
 QR scans at the counter: ${events.filter((e) => e.type === "qr_scanned" && !e.shop.startsWith("test") && inPilot(e)).length}
 
-## Sales per promoter (RQ4)
+## Per promoter (RQ3, RQ4)
 
-${table(["Promoter", "Sales"], count(sales.map((s) => s.promoter)))}
+${table(["Promoter", "Sales", "Week 1", "Week 2", "Receipts page visits"], count(sales.map((s) => s.promoter)).map(([p, n]) => [p, n, sales.filter((s) => s.promoter === p && week(s) === 1).length, sales.filter((s) => s.promoter === p && week(s) === 2).length, views.filter((e) => e.promoter === p).length]))}
+
+## Per day
+
+${table(["Day", "Sales", "Shops", "Promoters"], [...new Set(sales.map((s) => lagosDay(time(s))))].map((d) => {
+  const mine = sales.filter((s) => lagosDay(time(s)) === d);
+  return [d, mine.length, new Set(mine.map((s) => s.shop)).size, new Set(mine.map((s) => s.promoter)).size];
+}))}
 
 ## Payout queue (RQ5)
 
 - Payouts due while the promoter was offline: ${share(offline.size, paidAt.size)}
+- Promoters who used the hosted account: ${hosted.size}
 - Median wait from sale to payout: ${secs(median(delays))}. Longest: ${secs(delays.length ? delays.reduce((a, b) => Math.max(a, b)) : null)}
 
 ${table(["Reason a payout waited", "Times"], count(of("payout_queued").map((e) => e.reason)))}
@@ -174,11 +185,11 @@ ${table(["Role", "People", "Median minutes", "Needed help"], ["owner", "staff", 
 
 ## Issues (RQ2)
 
-${table(["Category", "Reports"], count(issues.map((r) => r.category || "uncoded")))}
+${table(["Tag", "Reports", "Resolved"], count(issues.map((r) => r.tag || "untagged")).map(([t, n]) => [t, n, issues.filter((r) => (r.tag || "untagged") === t && r.resolved.toLowerCase() === "yes").length]))}
 
 ## Interview themes (RQ3, RQ6)
 
-${table(["Role", "Theme", "Answers"], count(answers.map((r) => `${r.role}\t${r.theme || "uncoded"}`)).map(([k, n]) => [...k.split("\t"), n]))}
+${table(["Role", "Tag", "Answers"], count(answers.map((r) => `${r.role}\t${r.tag || "untagged"}`)).map(([k, n]) => [...k.split("\t"), n]))}
 `;
 writeFileSync(join(data, "summary.md"), out);
 console.log(out);

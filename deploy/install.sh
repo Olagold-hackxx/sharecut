@@ -21,7 +21,7 @@ node() { # name p2p-port rpc-port extra
 FIBER_SECRET_KEY_PASSWORD=$(openssl rand -hex 24)
 FIBER_LISTENING_ADDR=/ip4/0.0.0.0/tcp/$2
 RPC_LISTENING_ADDR=127.0.0.1:$3
-CKB_NODE_RPC_URL=https://testnet.ckbapp.dev/
+CKB_NODE_RPC_URL=https://testnet.ckb.dev/
 $4
 ENV
 }

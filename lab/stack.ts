@@ -3,9 +3,15 @@ import { execFileSync, type ChildProcess } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { Devnet, ROOT, rpc, until, type FnnNode } from "./devnet.ts";
+import { Testnet } from "./testnet.ts";
 import { chromium } from "./browser.ts";
 
 export const BIN = process.env.SHARECUT_BIN ?? join(ROOT, "service/target/debug/sharecut");
+
+/** `LAB_NET=testnet` runs on public testnet. Anything else is a private local chain. */
+export const TESTNET = process.env.LAB_NET === "testnet";
+/** How long to wait for things that need blocks. */
+export const CHAIN_MS = TESTNET ? 12 * 60_000 : 60_000;
 
 export interface StackOptions {
   dir: string;
@@ -27,7 +33,7 @@ export class Stack {
 
   constructor(opts: StackOptions) {
     this.opts = opts;
-    this.net = new Devnet(opts.dir, opts.port);
+    this.net = new (TESTNET ? Testnet : Devnet)(opts.dir, opts.port);
     this.origin = `http://127.0.0.1:${opts.port + 6}`;
     this.config = join(opts.dir, "sharecut.toml");
   }
@@ -41,14 +47,17 @@ export class Stack {
     await net.fund(this.shop, 1_000_000);
     await net.fund(this.hosted, 200_000);
     // Starter grants come from their own wallet, as in production.
-    const grantKey = join(opts.dir, "grant.key");
-    writeFileSync(grantKey, "33".repeat(32));
-    const grantAddr = (await net.cli(["util", "key-info", "--privkey-path", grantKey])).match(/testnet: (ckt1\w+)/)![1];
-    await net.confirm(await net.transfer(grantAddr, 100_000));
-
-    writeFileSync(join(opts.dir, "browser.yml"), net.browserConfig("http://set-by-page.invalid"));
+    const grantKey = net instanceof Testnet ? net.key("grant") : join(opts.dir, "grant.key");
+    if (!TESTNET) writeFileSync(grantKey, "33".repeat(32));
+    const info = await net.cli(["util", "key-info", "--privkey-path", grantKey]);
+    const grantAddr = info.match(/testnet: (ckt1\w+)/)![1];
+    if (net instanceof Testnet) await net.claim(grantAddr, info.match(/lock_arg: (0x\w+)/)![1]);
+    else {
+      await net.confirm(await net.transfer(grantAddr, 100_000));
+      writeFileSync(join(opts.dir, "browser.yml"), net.browserConfig("http://set-by-page.invalid"));
+    }
     const table = (o: Record<string, number>) => Object.entries(o).map(([k, v]) => `${k} = ${v}`).join("\n");
-    writeFileSync(this.config, `network = "devnet"
+    writeFileSync(this.config, `network = "${TESTNET ? "testnet" : "devnet"}"
 listen = "127.0.0.1:${opts.port + 6}"
 db = "${join(opts.dir, "sharecut.db")}"
 web_dir = "${join(ROOT, "web/dist")}"
@@ -60,6 +69,7 @@ local_addr = "/ip4/127.0.0.1/tcp/${this.shop.p2pPort}"
 
 [hosted_node]
 rpc_url = "${this.hosted.rpcUrl}"
+${TESTNET ? "funding_ckb = 9000" : ""}
 
 [ckb]
 rpc_url = "${net.ckbUrl}"
@@ -70,20 +80,20 @@ grant_key_path = "${grantKey}"
 ${table({ max_grants_per_promoter: 10, ...opts.channel })}
 
 [timing]
-${table({ poll_ms: 300, rpc_timeout_ms: 4000, resolve_grace_ms: 6000, backoff_min_ms: 500, backoff_max_ms: 3000, open_timeout_ms: 60000, grant_retry_ms: 20000, ...opts.timing })}
+${table({ poll_ms: 300, rpc_timeout_ms: 4000, resolve_grace_ms: 6000, backoff_min_ms: 500, backoff_max_ms: 3000, open_timeout_ms: CHAIN_MS, grant_retry_ms: CHAIN_MS / 3, ...opts.timing })}
 
 [limits]
 registrations_per_hour = 1000
 sales_per_hour = 10000
 
-[browser]
+${TESTNET ? "" : `[browser]
 node_config = "${join(opts.dir, "browser.yml")}"
-chain_spec = "${net.specPath()}"
+chain_spec = "${net.specPath()}"`}
 `);
     this.shopKey = this.cli(["add-shop", "test-shop", "Mama Tee Kitchen"]).match(/#(\w+)/)![1];
     await this.startService();
     await until("hosted channel", async () =>
-      (await rpc(this.hosted.rpcUrl, "list_channels", [{}])).channels.some((c: any) => c.state.state_name === "ChannelReady"), 60_000);
+      (await rpc(this.hosted.rpcUrl, "list_channels", [{}])).channels.some((c: any) => c.state.state_name === "ChannelReady"), CHAIN_MS);
   }
 
   cli(args: string[]): string {
@@ -147,7 +157,7 @@ export class PromoterTab {
     await this.page.close();
   }
   async ready(): Promise<void> {
-    await this.page.locator(".pill.good", { hasText: "Ready" }).first().waitFor({ timeout: 60_000 });
+    await this.page.locator(".pill.good", { hasText: "Ready" }).first().waitFor({ timeout: CHAIN_MS });
   }
   /** Shannons the wallet inside the page says it holds. */
   async balance(): Promise<bigint> {

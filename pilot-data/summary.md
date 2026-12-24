@@ -23,13 +23,18 @@ No data yet.
 
 QR scans at the counter: 0
 
-## Sales per promoter (RQ4)
+## Per promoter (RQ3, RQ4)
+
+No data yet.
+
+## Per day
 
 No data yet.
 
 ## Payout queue (RQ5)
 
 - Payouts due while the promoter was offline: no data
+- Promoters who used the hosted account: 0
 - Median wait from sale to payout: no data. Longest: no data
 
 No data yet.

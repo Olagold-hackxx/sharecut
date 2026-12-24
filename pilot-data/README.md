@@ -5,8 +5,10 @@ Filled in by hand during the pilot. The files hold only their headers until then
 | File | One row per | Columns to take care with |
 | --- | --- | --- |
 | `field-notes.csv` | visit or onboarding | `event`: `onboarding`, `test_payout` or `visit`. `minutes`: a number. `help_needed`: `yes` or `no` |
-| `issues.csv` | question or problem heard that day | `category`: one short word, the same one each time |
-| `interviews.csv` | answer | `question`: number from the [guide](../research/interview-guides.md). `consent`: only rows with `yes` are counted. `theme`: the code you give the answer afterwards |
+| `issues.csv` | question or problem heard that day | `resolved`: `yes` or `no`. `tag`: from the codebook below |
+| `interviews.csv` | answer | `question`: its number in the [interview guide](../research/plan.md). `consent`: only rows with `yes` are counted. `tag`: from the codebook, added afterwards |
+
+**Codebook:** `confusing`, `speed`, `trust`, `incentive`, `real-money ask`. Add a tag only when none of these fit.
 
 **This folder is public.** `role` is `owner`, `staff` or `promoter`. For `person`, use the promoter's public ID (shown on their page and in the logs) or something like `owner-1`. Never write names, phone numbers or exact addresses, and leave out quotes that identify someone.
 
