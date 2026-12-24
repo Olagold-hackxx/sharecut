@@ -56,7 +56,7 @@ export class Testnet extends Devnet {
 
   override async bootFnn(node: FnnNode): Promise<void> {
     node.proc = this.spawn(node.name, join(ROOT, ".cache/bin/fnn"), ["-c", join(ROOT, ".cache/bin/config/testnet/config.yml"), "-d", node.dir], {
-      FIBER_SECRET_KEY_PASSWORD: "worthless-test-coins",
+      FIBER_SECRET_KEY_PASSWORD: readFileSync(this.key("password"), "utf8"),
       FIBER_LISTENING_ADDR: `/ip4/127.0.0.1/tcp/${node.p2pPort}`,
       FIBER_ANNOUNCE_LISTENING_ADDR: "false",
       FIBER_STORE_SYNC_WRITES: "true",

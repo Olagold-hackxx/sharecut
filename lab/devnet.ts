@@ -3,6 +3,7 @@
 // The Fiber contracts are deployed by transaction and wired in through the `scripts`
 // config, the same mechanism testnet uses, so the browser node needs no patches either.
 import { spawn, execFile, type ChildProcess } from "node:child_process";
+import { randomBytes } from "node:crypto";
 import { createWriteStream, mkdirSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { promisify } from "node:util";
@@ -11,8 +12,6 @@ const run = promisify(execFile);
 export const ROOT = resolve(import.meta.dirname, "..");
 const BIN = join(ROOT, ".cache/bin");
 const CONTRACTS = join(ROOT, ".cache/contracts");
-// Publicly known CKB dev-chain key. Worthless anywhere but a local chain.
-const DEV_KEY = "d00c06bfd800d27397002dca6fb0993d5ba6399b4238b2f29ee9deb97593d2bc";
 const DEV_ARG = "0xc8328aabcd9b9e8e64fbc566c4385c3bdeb219d7";
 export const CKB = 100_000_000n;
 export const hex = (n: bigint | number) => "0x" + n.toString(16);
@@ -62,6 +61,8 @@ export class Devnet {
   private procs = new Set<ChildProcess>();
   private miner?: NodeJS.Timeout;
   scriptsYaml = "";
+  /** Local nodes live as long as this process, so a new one each time will do. */
+  private readonly password = randomBytes(16).toString("hex");
 
   constructor(dir: string, portBase: number) {
     this.dir = dir;
@@ -97,7 +98,10 @@ export class Devnet {
       .replace(/^modules = \[/m, 'modules = ["Indexer", "IntegrationTest", ')
       .replace('filter = "info"', 'filter = "warn"');
     writeFileSync(join(c, "ckb.toml"), toml);
-    writeFileSync(join(this.dir, "dev.key"), DEV_KEY);
+    // `ckb init` writes the public test key that owns the local chain's coins into its spec.
+    const key = readFileSync(this.specPath(), "utf8").match(new RegExp(`private key: ([0-9a-f]{64})(?:(?!private key)[^])*?args = "${DEV_ARG}"`))?.[1];
+    if (!key) throw new Error("the dev chain spec has no test key");
+    writeFileSync(join(this.dir, "dev.key"), key);
     this.spawn("ckb", join(BIN, "ckb"), ["run", "-C", c, "--indexer"]);
     await until("ckb rpc", () => rpc(this.ckbUrl, "get_tip_header"));
     await this.mine(5);
@@ -207,7 +211,7 @@ services: [fiber, rpc, ckb]
   /** (Re)starts a node process on its existing data directory. */
   async bootFnn(node: FnnNode): Promise<void> {
     node.proc = this.spawn(node.name, join(BIN, "fnn"), ["-c", join(node.dir, "config.yml"), "-d", node.dir], {
-      FIBER_SECRET_KEY_PASSWORD: "devnet",
+      FIBER_SECRET_KEY_PASSWORD: this.password,
       RUST_LOG: "info",
     });
     const info = await until(`${node.name} rpc`, () => rpc(node.rpcUrl, "node_info"));
