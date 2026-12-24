@@ -1,0 +1,24 @@
+# /etc/sharecut/sharecut.toml. Replace example.com. Every other setting has a default,
+# listed in service/src/config.rs.
+network = "testnet" # there is no mainnet option
+listen = "127.0.0.1:8080"
+db = "/var/lib/sharecut/sharecut.db"
+web_dir = "/opt/sharecut/web/dist"
+
+[shop_node]
+rpc_url = "http://127.0.0.1:8227"
+browser_addr = "/dns4/fiber.example.com/tcp/443/wss" # what phones dial, through Caddy
+local_addr = "/ip4/127.0.0.1/tcp/8228"               # what the hosted node dials
+
+[hosted_node]
+rpc_url = "http://127.0.0.1:8237"
+funding_ckb = 50000
+
+[ckb]
+rpc_url = "https://testnet.ckbapp.dev/"
+cli_path = "/opt/sharecut/.cache/bin/ckb-cli"
+grant_key_path = "/var/lib/sharecut/grant.key"
+
+[channel]
+funding_ckb = 500
+max_new_promoters_per_day = 50 # each one costs about 700 test CKB

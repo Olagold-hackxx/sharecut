@@ -1,0 +1,21 @@
+# Runs one unpatched FNN node: fnn@shop and fnn@hosted, set up by /etc/sharecut/fnn-<name>.env.
+[Unit]
+Description=Fiber node (%i), CKB testnet
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=sharecut
+EnvironmentFile=/etc/sharecut/fnn-%i.env
+Environment=RUST_LOG=info FIBER_STORE_SYNC_WRITES=true
+ExecStart=/opt/sharecut/.cache/bin/fnn -c /opt/sharecut/.cache/bin/config/testnet/config.yml -d /var/lib/sharecut/%i
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/sharecut
+
+[Install]
+WantedBy=multi-user.target

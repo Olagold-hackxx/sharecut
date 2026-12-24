@@ -1,0 +1,10 @@
+# Replace example.com in both names. Caddy gets the TLS certificates by itself.
+sharecut.example.com {
+	reverse_proxy 127.0.0.1:8080
+}
+
+# The shop's Fiber node. Browsers can only reach it over secure WebSocket, and FNN
+# answers WebSocket on its normal P2P port.
+fiber.example.com {
+	reverse_proxy 127.0.0.1:8228
+}
