@@ -52,7 +52,7 @@ Six ways to break a payout, plus one extra, three runs each. It kills real nodes
 node lab/failure-lab.ts
 ```
 
-This takes about 5 minutes and rewrites `FAILURE_LAB.md`. To run one scenario:
+This takes about 4 minutes and rewrites `FAILURE_LAB.md`. To run one scenario:
 
 ```bash
 node lab/failure-lab.ts node-restart
@@ -64,6 +64,12 @@ Unit tests for the payout rules:
 
 ```bash
 cd service && cargo test
+```
+
+Every page and flow in a real browser, including the counter camera (1 minute):
+
+```bash
+node lab/flows.ts
 ```
 
 The week 1 spike, a payout into a browser node:

@@ -36,7 +36,7 @@
 - 3 shops and 10 promoters near one campus is a small, hand-picked sample.
 - Visits from the builder remind shops to log. Compare days with and without a visit.
 - A sale the shop forgets to log is invisible. Ask about it at every visit.
-- Time to log starts at the scan, or when the owner starts typing a code by hand. It leaves out the time to find the page.
+- Time to log starts when the owner taps "New referred sale". It leaves out the time to find the page.
 
 ## Steps
 

@@ -45,7 +45,7 @@ sudo /opt/sharecut/.cache/bin/ckb-cli util key-info --privkey-path /var/lib/shar
 | Hosted node | Demo payments and the invoices that mirror pilot sales | 50,000 CKB to start, set by `funding_ckb` |
 | Starter grants | 200 CKB for each new promoter | 200 CKB per promoter |
 
-₦1 is 0.01 test CKB, so one ₦5,000 sale moves 50 CKB from the hosted node to the shop node. Lower `funding_ckb` if the faucet can't cover it.
+₦1 is 0.01 test CKB, so one ₦5,000 sale moves 50 CKB from the hosted node to the shop node. Lower `funding_ckb` under `[hosted_node]` if the faucet can't cover it.
 
 **5. Check.** Open the site, join as a promoter on your phone, wait for "Ready", and buy with your own link.
 

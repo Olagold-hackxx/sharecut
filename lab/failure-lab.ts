@@ -88,9 +88,9 @@ const SCENARIOS: Record<string, Scenario> = {
     title: "The promoter's channel runs out of balance",
     expect: "The service opens another channel, then pays once.",
     shop: "test-shop",
-    naira: 90_000, // a 45 CKB cut; each 150 CKB channel can carry 50
-    options: { channel: { funding_ckb: 150, low_water_ckb: 1 } },
-    setup: async (c) => settled(c.s, await buy(c)), // drains the first channel to 5 CKB
+    naira: 180_000, // a 90 CKB cut; each 200 CKB channel can carry about 100
+    options: { channel: { funding_ckb: 200, low_water_ckb: 1 } },
+    setup: async (c) => settled(c.s, await buy(c)), // drains the first channel to about 10 CKB
     act: async (c) => {
       const before = (await channels(c)).length;
       const sale = await buy(c);
@@ -255,6 +255,13 @@ Each run is judged from outside the payout service:
 - **Wallet** is how much the balance rose in the wallet inside the promoter's browser. It must match the 5% cut exactly.
 
 To repeat everything, see "Failure lab" in the [README](README.md).
+
+## Failures found and fixed
+
+| Scenario | What went wrong | Cause | Fix |
+| --- | --- | --- | --- |
+| The shop node restarts mid-payout | The payout stayed in flight for over a minute, and Fiber force-closed the promoter's channel. Nothing was paid twice | The browser node did not notice the shop node had died, so it never reconnected (bug 1 in [FIBER_NOTES.md](FIBER_NOTES.md)) | The promoter page compares its view with the shop's, and redials after 5 s of disagreement |
+| The channel runs out of balance | The promoter never became ready, so the runs could not start | The test used a 150 CKB channel, which browser nodes ignore without an error | The service refuses a \`funding_ckb\` below 200 |
 
 ${results.map((r, i) => `## ${i + 1}. ${SCENARIOS[r.scenario].title}
 

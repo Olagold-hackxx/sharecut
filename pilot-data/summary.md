@@ -8,7 +8,7 @@ The pilot has not started: there are no shop sales in the logs.
 
 |  | Target | Measured | Result |
 | --- | --- | --- | --- |
-| H1 | 0 double and 0 missed payouts | Pilot: 0 double, 0 not delivered, 0 paid sales. Lab: not run | No data yet |
+| H1 | 0 double and 0 missed payouts | Pilot: 0 double, 0 not delivered, 0 paid sales. Lab: 18 of 18 required runs passed, plus 3 of 3 extra runs. Double payouts: 0. Missed payouts: 0. | No data yet |
 | H2 | At least 90% of queued payouts arrive within 24 h of the promoter coming back | no data | No data yet |
 | H3 | Median time to log under 30 s, and at least 2 of 3 shops still logging in week 2 | Median no data. 0 shops logged in week 2 | No data yet |
 | H4 | At least 20 referred sales, and at least 6 promoters with a sale | 0 sales, 0 promoters | No data yet |

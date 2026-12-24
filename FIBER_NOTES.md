@@ -12,9 +12,9 @@ What we learned running FNN and its browser node. Everything here was seen with 
 | Events or polling | **Poll `get_invoice`.** See below |
 | Can the shop pay a browser node with keysend and `custom_records`? | Yes. `node lab/spike.ts` proves it end to end |
 
-**Why polling.** FNN has its own event stream (`subscribe_store_changes` over WebSocket), but it does not replay what you missed while disconnected, so a poll would be needed anyway to be sure. Polling alone was as fast: SPIKE_NUMBERS. The service polls every second. FiberFlow itself was **not** tested; this comparison is against FNN's own events.
+**Why polling.** FNN has its own event stream (`subscribe_store_changes` over WebSocket), but it does not replay what you missed while disconnected, so a poll would be needed anyway to be sure. Polling alone was as fast: over five invoices, a 50 ms poll saw `Paid` after 168 to 273 ms and the event stream after 161 to 263 ms. The service polls every second. FiberFlow itself was **not** tested; this comparison is against FNN's own events.
 
-**The keysend.** The shop opens a private one-way channel to the browser node and sends 2.5 CKB with the sale's payment hash in custom record `0x1`. Local run: payment `0x40193df0…8d35` succeeded and the browser balance went from 0 to 2.5 CKB.
+**The keysend.** The shop opens a private one-way channel to the browser node and sends 2.5 CKB with the sale's payment hash in custom record `0x1`. Local run: payment `0x6c2a09e9b4eab00832c4d9120851a8999c10346c63a271c8466aa6e20fec190a` succeeded and the browser balance went from 0 to 2.5 CKB.
 
 ## Likely bugs, to report upstream
 
@@ -31,6 +31,7 @@ To reproduce 1: run `node lab/failure-lab.ts node-restart` with the `disagreeSin
 ## Limits that shaped the design
 
 - **A receiver needs coins first.** Each side of a CKB channel locks about 100 CKB, even in a one-way channel, so an empty wallet cannot accept one. ShareCut sends each new promoter 200 test CKB: 100 to lock, 61 for the change cell, and the rest for fees.
+- **A small channel is ignored in silence.** A browser node auto-accepts a channel only if at least 100 CKB is left after the reserve of about 99 CKB. A 150 CKB channel gets no answer and no error, and the opener waits. The service refuses a `funding_ckb` below 200.
 - **`keysend` has no idempotency key.** It refuses a payment hash chosen by the caller. To avoid paying twice, the service puts the sale's hash in the custom records and searches the shop node's own payments for it before every send.
 - **`list_payments` is paged.** It returns 15 by default and 500 at most, ordered by hash, not time. A search must read every page.
 - **Receivers can't read custom records.** No RPC or browser method shows them, so a promoter's wallet can't tell which sale a payout was for. The receipts page makes that link.

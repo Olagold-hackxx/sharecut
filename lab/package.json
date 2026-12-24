@@ -4,7 +4,8 @@
   "type": "module",
   "scripts": {
     "spike": "node spike.ts",
-    "lab": "node failure-lab.ts"
+    "lab": "node failure-lab.ts",
+    "flows": "node flows.ts"
   },
   "devDependencies": {
     "playwright": "1.63.0"

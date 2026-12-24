@@ -209,6 +209,11 @@ impl Config {
         if self.money.shannons_per_naira == 0 || !self.money.shannons_per_naira.is_multiple_of(100) {
             bail!("money.shannons_per_naira must be a multiple of 100, so a 5% cut is exact");
         }
+        // Browser nodes accept a channel only if 100 CKB is left after the ~99 CKB reserve.
+        // Below that they ignore the request without a word, and onboarding never ends.
+        if self.channel.funding_ckb < 200 {
+            bail!("channel.funding_ckb must be at least 200");
+        }
         if self.network == Network::Devnet && self.browser.is_none() {
             bail!("devnet needs a [browser] section");
         }
