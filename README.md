@@ -18,7 +18,8 @@ The promoter's node is the official Fiber browser node, running inside their pag
 | Folder | What's in it |
 | --- | --- |
 | `service/` | Payout service and API (Rust, SQLite) |
-| `web/` | Demo shop, promoter, counter, receipts and print pages (TypeScript) |
+| `web/` | Demo shop, promoter, counter, receipts and print pages, in Chinese and English (TypeScript) |
+| `web/art/` | The scripts that model and render every picture on the pages, so all of them are ours (Blender) |
 | `lab/` | Local chain, week 1 spike and failure lab |
 | `deploy/` | [Running it on a VPS](deploy/README.md) |
 | `research/` | Pilot plan and interview guides |
@@ -91,6 +92,10 @@ Every table in the final report, from the published logs and notes:
 ```bash
 node pilot-data/summary.ts
 ```
+
+## Languages
+
+Pages open in Chinese, with a button for English. The choice is remembered, and English QR codes and links end in `?lang=en` so the customer sees English too. All the text is in `web/src/lib/lang.ts`; the build fails if a line has no Chinese. After adding Chinese text, run `python web/art/fonts.py` so the new characters are in the font.
 
 ## Never paid twice
 

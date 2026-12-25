@@ -281,6 +281,8 @@ async fn promoter_card(State(app): S, Path(id): Path<String>) -> Res {
 #[derive(Deserialize)]
 struct LinkQuery {
     c: Option<String>,
+    /// Chinese is the default. English links say so.
+    lang: Option<String>,
 }
 
 /// Every shared link and QR points here, so opens can be counted per channel.
@@ -289,7 +291,8 @@ async fn open_link(State(app): S, Path(id): Path<String>, Query(q): Query<LinkQu
     let Some(p) = db.promoter(&id)? else { return Ok(Redirect::to("/")) };
     let channel = q.c.as_deref().filter(|c| CHANNELS.contains(c)).unwrap_or("in_person");
     db.log("link_opened", json!({"promoter": db.public_id(&p.id), "channel": channel}))?;
-    Ok(Redirect::to(&format!("/?ref={}&c={channel}", p.id)))
+    let lang = if q.lang.as_deref() == Some("en") { "&lang=en" } else { "" };
+    Ok(Redirect::to(&format!("/?ref={}&c={channel}{lang}", p.id)))
 }
 
 // --- demo shop ---

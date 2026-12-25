@@ -1,5 +1,7 @@
 import { api, ApiError, CHANNELS, cut, naira, newRef, parseCode, when, type Channel, type Receipt, type Sale } from "../lib/api";
 import { busy, every, h, lostPage, show, toast } from "../lib/ui";
+import { thing } from "../lib/pictures";
+import { shopName, t } from "../lib/lang";
 import { waiting } from "../lib/wording";
 
 interface Shop { id: string; name: string; sales: Receipt[] }
@@ -28,21 +30,21 @@ async function main(): Promise<void> {
 function askKey(error = ""): void {
   const key = h("input", { required: true, autocomplete: "off", autocapitalize: "none", spellcheck: "false" });
   show(h("form", { class: "narrow card", onsubmit: busy(async () => { localStorage.setItem(KEY, key.value.trim()); await main(); }) },
-    h("h1", {}, "Open your counter"), error ? h("p", { role: "alert" }, error) : h("p", { class: "soft" }, "Use the key you got on setup day."),
-    h("label", {}, "Shop key", key), h("button", { class: "cta", type: "submit" }, "Open")));
+    h("h1", {}, t("Open your counter")), error ? h("p", { role: "alert" }, error) : h("p", { class: "soft" }, t("Use the key you got on setup day.")),
+    h("label", {}, t("Shop key"), key), h("button", { class: "cta", type: "submit" }, t("Open"))));
 }
 
 function home(shop: Shop): void {
   const list = h("ul", { class: "lines" });
   const draw = (sales: Receipt[]) => list.replaceChildren(...(sales.length ? sales.map((s) => h("li", { class: "row" },
     h("div", {}, h("strong", { class: "num" }, naira(s.naira)), h("p", { class: "soft small" }, when(s.created_at))),
-    h("span", { class: s.payout_status === "sent" ? "pill good" : "pill" }, s.payout_status === "sent" ? `${naira(cut(s.naira))} paid` : `${naira(cut(s.naira))} queued`)))
-    : [h("li", { class: "soft" }, "No referred sales yet.")]));
+    h("span", { class: s.payout_status === "sent" ? "pill good" : "pill" }, t(s.payout_status === "sent" ? "{amount} paid" : "{amount} queued", { amount: naira(cut(s.naira)) }))))
+    : [h("li", { class: "soft" }, t("No referred sales yet."))]));
   draw(shop.sales);
-  show(h("section", { class: "narrow" }, h("h1", {}, shop.name),
-    h("button", { class: "cta wide big", onclick: () => scan(performance.now()) }, "New referred sale"),
-    h("div", { class: "card" }, h("h2", {}, "Latest sales"), list),
-    h("a", { href: `/print?shop=${shop.id}` }, "Print the counter stand")));
+  show(h("section", { class: "narrow" }, h("h1", {}, shopName(shop.name)),
+    h("button", { class: "cta new-sale", onclick: () => scan(performance.now()) }, t("New referred sale"), thing("stand", { class: "float" })),
+    h("div", { class: "card" }, h("h2", {}, t("Latest sales")), list),
+    h("a", { class: "link", href: `/print?shop=${shop.id}` }, t("Print the counter stand"))));
   stopPolling();
   stopPolling = every(4000, async () => draw((await api<Shop>("/api/counter", undefined, auth())).sales));
 }
@@ -58,21 +60,21 @@ function scan(started: number): void {
   };
   const found = async (text: string): Promise<void> => {
     const code = parseCode(text);
-    if (!code) throw new Error("That is not a ShareCut code.");
+    if (!code) throw new Error(t("That is not a ShareCut code."));
     const p = await api<{ id: string; name: string }>("/api/counter/scan", { promoter: code.id }, auth());
     close();
     amount(started, p, code.channel);
   };
-  const typed = h("input", { maxlength: 60, autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: "8-letter code" });
-  const hint = h("p", { class: "center", "aria-live": "polite" }, "Point the camera at the promoter's QR.");
+  const typed = h("input", { maxlength: 60, autocomplete: "off", autocapitalize: "none", spellcheck: "false", placeholder: t("8-letter code") });
+  const hint = h("p", { class: "center", "aria-live": "polite" }, t("Point the camera at the promoter's QR."));
   const frame = h("div", { class: "scan" }, video);
   show(h("section", { class: "narrow" }, frame, hint,
-    h("form", { class: "stack", onsubmit: busy(() => found(typed.value)) }, h("label", {}, "Or type the code", typed), h("button", { class: "btn", type: "submit" }, "Use code")),
-    h("button", { class: "link", onclick: () => { close(); void main(); } }, "Cancel")));
+    h("form", { class: "stack", onsubmit: busy(() => found(typed.value)) }, h("label", {}, t("Or type the code"), typed), h("button", { class: "btn", type: "submit" }, t("Use code"))),
+    h("button", { class: "link", onclick: () => { close(); void main(); } }, t("Cancel"))));
   void camera(video, () => done, found).catch(() => {
     if (done) return;
     frame.hidden = true;
-    hint.textContent = "The camera is not available. Type the code under the promoter's QR.";
+    hint.textContent = t("The camera is not available. Type the code under the promoter's QR.");
     typed.focus();
   });
 }
@@ -120,36 +122,36 @@ function amount(started: number, p: { id: string; name: string }, channel: Chann
   // One reference per sale: pressing the button again after a network error can't log it twice.
   const client_ref = newRef();
   let log_ms: number | undefined;
-  const input = h("input", { class: "amount num", inputmode: "numeric", autocomplete: "off", "aria-label": "Sale amount in naira", placeholder: "₦0" });
-  const gets = h("p", { class: "center" }, `${p.name} gets 5%`);
+  const input = h("input", { class: "amount num", inputmode: "numeric", autocomplete: "off", "aria-label": t("Sale amount in naira"), placeholder: "₦0" });
+  const gets = h("p", { class: "gets" }, t("{name} gets 5%", { name: p.name }));
   // The QR says where it was shared. The owner can correct that with one tap.
-  const source = h("div", { class: "choices", role: "radiogroup", "aria-label": "Where did the customer see the code?" },
+  const source = h("div", { class: "choices", role: "radiogroup", "aria-label": t("Where did the customer see the code?") },
     ...(Object.keys(CHANNELS) as Channel[]).map((c) => h("label", {}, h("input", { type: "radio", name: "channel", value: c, checked: c === channel, onchange: () => { channel = c; } }), h("span", {}, CHANNELS[c]))));
   const value = () => Number(input.value.replace(/\D/g, ""));
   input.addEventListener("input", () => {
     input.value = value() ? naira(value()) : "";
-    gets.textContent = value() ? `${p.name} gets ${naira(cut(value()))}` : `${p.name} gets 5%`;
+    gets.textContent = value() ? t("{name} gets {amount}", { name: p.name, amount: naira(cut(value())) }) : t("{name} gets 5%", { name: p.name });
   });
   show(h("form", { class: "narrow", onsubmit: busy(async () => {
-    if (!value()) throw new Error("Enter the amount the customer paid.");
+    if (!value()) throw new Error(t("Enter the amount the customer paid."));
     log_ms ??= Math.round(performance.now() - started);
     done(p.name, await api<Sale>("/api/counter/sales", { promoter: p.id, naira: value(), channel, client_ref, log_ms }, auth()));
-  }) }, h("h1", { class: "center" }, "How much did they pay?"), input, gets, source,
-    h("button", { class: "cta wide big", type: "submit" }, "Log sale"),
-    h("button", { class: "link", type: "button", onclick: () => void main() }, "Cancel")));
+  }) }, h("div", { class: "till" }, h("h1", {}, t("How much did they pay?")), input, gets), source,
+    h("button", { class: "cta wide big", type: "submit" }, t("Log sale")),
+    h("button", { class: "link", type: "button", onclick: () => void main() }, t("Cancel"))));
   input.focus();
 }
 
 function done(name: string, sale: Sale): void {
   const status = h("div", { class: "stack center", "aria-live": "polite" });
-  show(h("section", { class: "narrow" }, h("div", { class: "card center" }, h("h1", {}, "Sale logged"), h("p", { class: "lead" }, `${naira(sale.receipt.naira)}, referred by ${name}`), status),
-    h("button", { class: "cta wide big", onclick: () => { stopPolling(); scan(performance.now()); } }, "New referred sale"),
-    h("button", { class: "btn wide", onclick: () => { stopPolling(); void main(); } }, "Done")));
+  show(h("section", { class: "narrow" }, h("div", { class: "card warm center" }, thing("hongbao", { class: "float" }), h("h1", {}, t("Sale logged")), h("p", { class: "lead" }, t("{amount}, referred by {name}", { amount: naira(sale.receipt.naira), name })), status),
+    h("button", { class: "cta wide big", onclick: () => { stopPolling(); scan(performance.now()); } }, t("New referred sale")),
+    h("button", { class: "btn wide", onclick: () => { stopPolling(); void main(); } }, t("Done"))));
   stopPolling = every(1200, async () => {
     const { receipt: r } = await api<Sale>(`/api/sales/${sale.receipt.sale_hash}`);
     const sent = r.payout_status === "sent";
-    status.replaceChildren(h("span", { class: sent ? "pill good" : "pill" }, sent ? `${name} was paid ${naira(cut(r.naira))}` : `${naira(cut(r.naira))} on its way`),
-      ...(sent ? [] : [h("p", { class: "soft small" }, r.status === "paid" ? waiting(r.payout_reason, name) : "You can carry on. The payout sends itself.")]));
+    status.replaceChildren(h("span", { class: sent ? "pill good" : "pill" }, sent ? t("{name} was paid {amount}", { name, amount: naira(cut(r.naira)) }) : t("{amount} on its way", { amount: naira(cut(r.naira)) })),
+      ...(sent ? [] : [h("p", { class: "soft small" }, r.status === "paid" ? waiting(r.payout_reason, name) : t("You can carry on. The payout sends itself."))]));
     if (sent) stopPolling();
   });
 }

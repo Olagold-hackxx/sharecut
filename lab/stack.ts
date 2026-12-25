@@ -142,6 +142,8 @@ export class PromoterTab {
   static async signup(stack: Stack, browser: any, name: string, shop = "demo", options = {}): Promise<PromoterTab> {
     const t = new PromoterTab(stack, await browser.newContext(options));
     t.name = name;
+    // The pages open in Chinese. The lab reads the English ones; flows.ts also walks some in Chinese.
+    await t.context.addInitScript(() => localStorage.setItem("sharecut.lang", "en"));
     await t.open(`?shop=${shop}`);
     await t.page.getByLabel("Nickname").fill(name);
     await t.page.getByRole("button", { name: "Get my QR" }).click();
